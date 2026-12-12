@@ -42,6 +42,7 @@ final class AppModel {
 
     // Updates
     private(set) var updateState: UpdateState = .idle
+    private(set) var lastUpdateCheck: Date?
     var showingUpdate = false
     let builtCommit: String?
     private let updater: Updater
@@ -80,12 +81,6 @@ final class AppModel {
             while true {
                 await refreshNews()
                 try? await Task.sleep(for: .seconds(600))
-            }
-        }
-        Task {
-            while true {
-                await checkForUpdate()
-                try? await Task.sleep(for: .seconds(3600))
             }
         }
     }
@@ -186,15 +181,16 @@ final class AppModel {
 
     // MARK: Updates
 
-    var updateAvailable: Bool {
-        if case .checked(.available) = updateState { true } else { false }
-    }
-
-    func checkForUpdate() async {
+    /// Opens the update window and always asks GitHub again, so it never shows an old answer.
+    func checkForUpdate() {
+        showingUpdate = true
         guard updateState != .checking, updateState != .installing else { return }
         updateState = .checking
-        do { updateState = .checked(try await updater.check()) }
-        catch { updateState = .failed(error.localizedDescription) }
+        Task {
+            do { updateState = .checked(try await updater.check()) }
+            catch { updateState = .failed(error.localizedDescription) }
+            lastUpdateCheck = .now
+        }
     }
 
     func installUpdate() async {

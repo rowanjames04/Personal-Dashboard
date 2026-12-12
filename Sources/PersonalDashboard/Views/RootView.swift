@@ -49,8 +49,6 @@ struct TopBar: View {
                 .foregroundStyle(Theme.ink)
                 .help("Refresh prices and news (⌘R)")
                 .accessibilityLabel("Refresh")
-            Button(model.updateAvailable ? "Update available" : "Updates") { model.showingUpdate = true }
-                .buttonStyle(PillButton(kind: model.updateAvailable ? .primary : .quiet))
         }
         .padding(.horizontal, 28)
         .frame(height: 52, alignment: .bottom)

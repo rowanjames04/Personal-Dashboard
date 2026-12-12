@@ -11,7 +11,12 @@ struct UpdateView: View {
             content.sans(14).foregroundStyle(Theme.ink).lineSpacing(3)
             Spacer(minLength: 0)
             HStack {
-                Text("This build: \(model.builtCommit.map { String($0.prefix(7)) } ?? "local changes")")
+                VStack(alignment: .leading, spacing: 3) {
+                    Text("This build: \(model.builtCommit.map { String($0.prefix(7)) } ?? "local changes")")
+                    if model.updateState != .checking, let checked = model.lastUpdateCheck {
+                        Text("Checked at \(checked.formatted(date: .omitted, time: .standard))")
+                    }
+                }
                     .sans(12).foregroundStyle(Theme.muted)
                 Spacer()
                 Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(PillButton())
@@ -68,7 +73,7 @@ struct UpdateView: View {
         case .checked(.localBuild):
             Button("Install GitHub Version") { Task { await model.installUpdate() } }.buttonStyle(PillButton(kind: .ink))
         case .checked, .failed:
-            Button("Check Again") { Task { await model.checkForUpdate() } }.buttonStyle(PillButton(kind: .ink))
+            Button("Check Again") { model.checkForUpdate() }.buttonStyle(PillButton(kind: .ink))
         case .idle, .checking, .installing:
             EmptyView()
         }

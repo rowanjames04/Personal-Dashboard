@@ -3,6 +3,7 @@ import SwiftUI
 @main
 struct PersonalDashboardApp: App {
     @State private var model = AppModel()
+    @Environment(\.openWindow) private var openWindow
 
     var body: some Scene {
         Window("Personal Dashboard", id: "main") {
@@ -16,8 +17,8 @@ struct PersonalDashboardApp: App {
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") {
-                    model.showingUpdate = true
-                    Task { await model.checkForUpdate() }
+                    openWindow(id: "main") // The window may have been closed.
+                    model.checkForUpdate()
                 }
             }
             CommandGroup(replacing: .appSettings) {

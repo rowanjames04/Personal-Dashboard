@@ -10,4 +10,4 @@ Needs macOS 14 or later and Xcode.
 scripts/build-app.sh --install
 ```
 
-After that, use **Updates** in the app's sidebar to get the latest version from GitHub.
+After that, choose **Personal Dashboard > Check for Updates…** in the menu bar to get the latest version from GitHub.
