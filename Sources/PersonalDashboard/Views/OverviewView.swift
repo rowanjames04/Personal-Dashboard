@@ -3,152 +3,93 @@ import SwiftUI
 
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
+    @State private var chosenIndex: String?
+
+    private var featured: String? { chosenIndex ?? model.indices.first?.symbol ?? model.watchlist.first }
 
     var body: some View {
         ScrollView {
-            VStack(alignment: .leading, spacing: 28) {
-                header
-                if model.quotes.isEmpty {
-                    if let error = model.marketError {
-                        Label(error, systemImage: "exclamationmark.triangle").foregroundStyle(.secondary)
-                    } else {
-                        ProgressView("Loading prices…").frame(maxWidth: .infinity, minHeight: 160)
+            VStack(alignment: .leading, spacing: 44) {
+                HStack(alignment: .top, spacing: 36) {
+                    VStack(alignment: .leading, spacing: 24) {
+                        if let featured { PricePanel(symbol: featured, chartHeight: 230).id(featured) }
+                        if model.indices.count > 1 { indices }
                     }
+                    if !model.stocks.isEmpty { watchlist.frame(width: 350) }
                 }
-                if !model.indices.isEmpty { indices }
-                if !model.stocks.isEmpty { watchlist }
-                if model.articles.isEmpty {
-                    if model.loadingNews { ProgressView("Loading news…").frame(maxWidth: .infinity, minHeight: 160) }
-                } else {
-                    news
-                }
+                if !model.articles.isEmpty { news }
+                else if model.loadingNews { ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 160) }
             }
-            .padding(24)
+            .padding(28)
             .frame(maxWidth: 1240)
             .frame(maxWidth: .infinity)
-        }
-        .navigationTitle("Overview")
-    }
-
-    private var header: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(Date.now.formatted(.dateTime.weekday(.wide).day().month(.wide))).font(.largeTitle.bold())
-            Spacer()
-            if !model.quotes.isEmpty { MarketStatus() }
         }
     }
 
     private var indices: some View {
-        LazyVGrid(columns: [GridItem(.adaptive(minimum: 180), spacing: 12)], spacing: 12) {
+        HStack(spacing: 8) {
             ForEach(model.indices) { quote in
-                Button { model.open(quote.symbol) } label: {
-                    VStack(alignment: .leading, spacing: 3) {
-                        Text(quote.shortTitle).font(.callout).foregroundStyle(.secondary).lineLimit(1)
-                        HStack(alignment: .firstTextBaseline) {
-                            Text(quote.format(quote.price)).font(.title3.weight(.semibold)).monospacedDigit()
-                            Spacer(minLength: 4)
-                            ChangeLabel(quote: quote).font(.callout)
-                        }
+                let chosen = quote.symbol == featured
+                Button { chosenIndex = quote.symbol } label: {
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(quote.shortTitle).sans(13).foregroundStyle(chosen ? Theme.ink : Theme.muted)
+                        Text(quote.changePercent.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always(includingZero: false))) + "%")
+                            .sans(15, .medium)
+                            .foregroundStyle(quote.change >= 0 ? Theme.greenText : Theme.redText)
                     }
+                    .lineLimit(1)
+                    .frame(maxWidth: .infinity, alignment: .leading)
                     .padding(12)
-                    .card(interactive: true)
+                    .background(Theme.panel, in: .rect(cornerRadius: 10))
+                    .overlay { if chosen { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.ink, lineWidth: 1.5) } }
+                    .contentShape(.rect)
                 }
                 .buttonStyle(.plain)
+                .accessibilityAddTraits(chosen ? .isSelected : [])
             }
         }
     }
 
     private var watchlist: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            SectionHeader("Watchlist") { model.page = .stocks }
-            LazyVGrid(columns: [GridItem(.adaptive(minimum: 200), spacing: 12)], spacing: 12) {
-                ForEach(model.stocks) { quote in
-                    Button { model.open(quote.symbol) } label: {
-                        VStack(alignment: .leading, spacing: 10) {
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(quote.symbol).font(.headline)
-                                Text(quote.name).font(.caption).foregroundStyle(.secondary).lineLimit(1)
-                            }
-                            Sparkline(quote: quote).frame(height: 44)
-                            HStack(alignment: .firstTextBaseline) {
-                                Text(quote.format(quote.price)).font(.title3.weight(.semibold)).monospacedDigit()
-                                Spacer(minLength: 4)
-                                ChangeLabel(quote: quote).font(.callout)
-                            }
-                        }
-                        .padding(14)
-                        .card(interactive: true)
-                    }
-                    .buttonStyle(.plain)
+        VStack(alignment: .leading, spacing: 8) {
+            SectionTitle(title: "Watchlist") { model.page = .stocks }.padding(.horizontal, 10)
+            VStack(spacing: 0) {
+                ForEach(model.stocks.prefix(9)) { quote in
+                    Button { model.open(quote.symbol) } label: { QuoteRow(symbol: quote.symbol, quote: quote) }.buttonStyle(.plain)
                 }
             }
         }
+        .padding(.top, 6)
+        .panel(12)
     }
 
     private var news: some View {
-        let ai = model.articles.filter { $0.source.category == .ai }
-        let rest = model.articles.filter { $0.source.category != .ai }
-        return HStack(alignment: .top, spacing: 32) {
-            NewsColumn(title: "Latest", articles: NewsService.varied(rest, count: 8, perSource: 1), showsImages: true)
-            NewsColumn(title: NewsCategory.ai.rawValue, articles: NewsService.varied(ai, count: 8, perSource: 2), showsImages: false)
+        // The lead is the newest tech or AI story with enough text to fill the panel.
+        let lead = model.articles.first { [.ai, .tech].contains($0.source.category) && !$0.summary.isEmpty }
+        let others = model.articles.filter { $0 != lead }
+        let latest = NewsService.varied(others.filter { $0.source.category != .ai }, count: 6, perSource: 1)
+        let ai = NewsService.varied(others.filter { $0.source.category == .ai }, count: 9, perSource: 2)
+        return HStack(alignment: .top, spacing: 36) {
+            VStack(alignment: .leading, spacing: 24) {
+                if let lead { LeadStory(article: lead) }
+                column("Latest", .none, latest, images: true)
+            }
+            column(NewsCategory.ai.rawValue, .ai, ai, images: false).frame(width: 350)
         }
     }
-}
 
-private struct NewsColumn: View {
-    @Environment(AppModel.self) private var model
-    let title: String
-    let articles: [Article]
-    let showsImages: Bool
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 2) {
-            SectionHeader(title) { model.page = .news }
+    private func column(_ title: String, _ category: NewsCategory?, _ articles: [Article], images: Bool) -> some View {
+        VStack(alignment: .leading, spacing: 0) {
+            SectionTitle(title: title) {
+                model.newsCategory = category
+                model.page = .news
+            }
+            .padding(.bottom, 4)
             ForEach(articles) { article in
-                ArticleRow(article: article, showsImage: showsImages)
-                if article != articles.last { Divider() }
+                ArticleRow(article: article, showsImage: images)
+                if article != articles.last { Rule() }
             }
         }
         .frame(maxWidth: .infinity, alignment: .topLeading)
-    }
-}
-
-private struct SectionHeader: View {
-    let title: String
-    let action: () -> Void
-    init(_ title: String, action: @escaping () -> Void) {
-        self.title = title
-        self.action = action
-    }
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text(title).font(.title2.weight(.semibold))
-            Spacer()
-            Button("See All", action: action).buttonStyle(.link)
-        }
-    }
-}
-
-struct MarketStatus: View {
-    @Environment(AppModel.self) private var model
-
-    var body: some View {
-        HStack(spacing: 6) {
-            if let error = model.marketError {
-                Image(systemName: "exclamationmark.triangle")
-                Text(error)
-            } else {
-                Image(systemName: model.anyMarketOpen ? "circle.fill" : "moon.fill")
-                    .imageScale(.small)
-                    .foregroundStyle(model.anyMarketOpen ? Color.gain : .secondary)
-                Text(model.anyMarketOpen ? "Market open" : "Market closed")
-                if let updated = model.quotesUpdated {
-                    Text("Updated \(updated.formatted(date: .omitted, time: .shortened))")
-                }
-            }
-        }
-        .font(.callout)
-        .foregroundStyle(.secondary)
     }
 }
