@@ -67,12 +67,14 @@ final class AppModel {
         updater = Updater(
             remote: info["DashboardRepoURL"] as? String ?? "https://github.com/rowanjames04/Personal-Dashboard.git",
             builtCommit: builtCommit,
-            sourceDirectory: URL.applicationSupportDirectory.appending(path: "Personal Dashboard/source"))
+            sourceDirectory: URL.applicationSupportDirectory.appending(path: "com.rowanjames.personal-dashboard/source"))
     }
 
     func start() {
         guard !started else { return }
         started = true
+        // Up to 0.1.1 the updater's folder shared the app's name, so Spotlight could open it instead.
+        try? FileManager.default.removeItem(at: URL.applicationSupportDirectory.appending(path: "Personal Dashboard"))
         Task {
             while true {
                 if isVisible || quotes.isEmpty { await refreshQuotes() }

@@ -59,6 +59,6 @@ import Testing
         }
         try await Task.sleep(for: .milliseconds(300))
         #expect(try String(contentsOf: target.appending(path: "v"), encoding: .utf8) == "new\n")
-        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["new.app", "old.app"])
+        #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["old.app"])
     }
 }

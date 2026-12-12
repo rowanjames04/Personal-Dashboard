@@ -27,7 +27,8 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
 
 - **To add a news source**, add one line to `NewsSource.all`. Check that the feed works and is still being updated first.
 - **To change the price source**, write a `MarketDataProvider` and swap it in `AppModel`. Keep API keys out of the repo, which is public.
-- **Updates**: `build-app.sh` stores the current commit in the app's Info.plist. The app compares that with `origin/main` using its own clone in `~/Library/Application Support/Personal Dashboard/source`, builds there, swaps the bundle and relaunches. It never touches this folder.
+- **Updates**: `build-app.sh` stores the current commit in the app's Info.plist. The app compares that with `origin/main` using its own clone in `~/Library/Application Support/com.rowanjames.personal-dashboard/source`, builds there, swaps the bundle and relaunches. It never touches this folder.
+- Never leave a second folder or app named "Personal Dashboard" around. Spotlight may open it instead of the app.
 - A build with uncommitted changes has no commit recorded and shows as a "local build".
 - Whatever is on `main` gets built and run by the installed app, so `main` must always build. `build-app.sh` must stay non-interactive, and must keep writing to `<output>/Personal Dashboard.app`.
 - Feed content is untrusted. Only http(s) links are allowed and markup is stripped.

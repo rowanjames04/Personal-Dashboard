@@ -44,7 +44,7 @@ echo "Built $app"
 if [ "$install" = 1 ]; then
   target="/Applications/$name.app"
   rm -rf "$target.new"
-  ditto "$app" "$target.new"
+  mv "$app" "$target.new" # Moved, not copied, so Spotlight only finds one app.
   rm -rf "$target"
   mv "$target.new" "$target"
   echo "Installed $target (quit and reopen it if it was running)"

@@ -59,7 +59,7 @@ public struct Updater: Sendable {
     }
 
     /// Starts a helper that waits for `pid` to exit, swaps the bundles and opens the new one.
-    /// If the swap fails, the old app is put back.
+    /// If the swap fails, the old app is put back. `newApp` is removed so Spotlight only finds one copy.
     public static func swapAfterExit(of pid: Int32, newApp: URL, installedApp: URL, relaunch: Bool = true) throws {
         let script = """
         pid=$1; new=$2; target=$3; relaunch=$4
@@ -68,7 +68,7 @@ public struct Updater: Sendable {
         staged="$target.new"; backup="$target.old"
         rm -rf "$staged" "$backup"
         if ditto "$new" "$staged" && mv "$target" "$backup"; then
-          if mv "$staged" "$target"; then rm -rf "$backup"; else mv "$backup" "$target"; fi
+          if mv "$staged" "$target"; then rm -rf "$backup" "$new"; else mv "$backup" "$target"; fi
         fi
         rm -rf "$staged"
         [ "$relaunch" = 1 ] && open "$target"
