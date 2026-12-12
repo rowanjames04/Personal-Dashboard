@@ -84,6 +84,7 @@ struct MarketPill: View {
         .padding(.leading, 13)
         .padding(.trailing, 14)
         .frame(height: 30)
-        .background(open ? Theme.openPill : Theme.closedPill, in: .capsule)
+        .background((open ? Theme.openPill : Theme.closedPill).opacity(0.8), in: .capsule)
+        .overlay { Capsule(style: .circular).strokeBorder((open ? Theme.openLight : Theme.closedLight).opacity(0.3)) }
     }
 }
