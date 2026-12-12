@@ -33,6 +33,7 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
 - Never leave a second folder or app named "Personal Dashboard" around. Spotlight may open it instead of the app.
 - A build with uncommitted changes has no commit recorded and shows as a "local build".
 - Whatever is on `main` gets built and run by the installed app, so `main` must always build. `build-app.sh` must stay non-interactive, and must keep writing to `<output>/Personal Dashboard.app`.
+- The user's own watchlist lives in the app's preferences (`defaults read com.rowanjames.personal-dashboard watchlist`). The repo is public, so don't put it in `defaultWatchlist`.
 - Feed content is untrusted. Only http(s) links are allowed and markup is stripped.
 - Green and red always come with an arrow or a +/- sign, so color is never the only signal.
 

@@ -12,7 +12,7 @@ struct OverviewView: View {
             VStack(alignment: .leading, spacing: 44) {
                 HStack(alignment: .top, spacing: 36) {
                     VStack(alignment: .leading, spacing: 24) {
-                        if let featured { PricePanel(symbol: featured, chartHeight: 230).id(featured) }
+                        if let featured { PricePanel(symbol: featured, chartHeight: 310).id(featured) }
                         if model.indices.count > 1 { indices }
                     }
                     if !model.stocks.isEmpty { watchlist.frame(width: 350) }
@@ -54,7 +54,7 @@ struct OverviewView: View {
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle(title: "Watchlist") { model.page = .stocks }.padding(.horizontal, 10)
             VStack(spacing: 0) {
-                ForEach(model.stocks.prefix(9)) { quote in
+                ForEach(model.stocks.prefix(12)) { quote in
                     Button { model.open(quote.symbol) } label: { QuoteRow(symbol: quote.symbol, quote: quote) }.buttonStyle(.plain)
                 }
             }
