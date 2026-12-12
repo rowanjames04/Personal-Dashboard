@@ -72,19 +72,20 @@ struct MarketPill: View {
     let open: Bool
 
     var body: some View {
-        HStack(spacing: 8) {
+        let light = open ? Theme.openLight : Theme.closedLight
+        HStack(spacing: 9) {
             Circle()
-                .fill(open ? Theme.openLight : Theme.closedLight)
+                .fill(light)
                 .frame(width: 8, height: 8)
-                .background { Circle().fill((open ? Theme.openLight : Theme.closedLight).opacity(0.35)).padding(-3) }
+                .background { Circle().fill(.white.opacity(0.35)).padding(-3) }
             Text(open ? "Market open" : "Market closed")
         }
         .sans(13, .medium)
-        .foregroundStyle(.white)
+        .foregroundStyle(open ? Theme.openText : Theme.closedText)
         .padding(.leading, 13)
         .padding(.trailing, 14)
         .frame(height: 30)
-        .background((open ? Theme.openPill : Theme.closedPill).opacity(0.8), in: .capsule)
-        .overlay { Capsule(style: .circular).strokeBorder((open ? Theme.openLight : Theme.closedLight).opacity(0.3)) }
+        .background((open ? Theme.openPill : Theme.closedPill).opacity(0.5), in: .capsule)
+        .overlay { Capsule(style: .circular).strokeBorder(light.opacity(0.3)) }
     }
 }

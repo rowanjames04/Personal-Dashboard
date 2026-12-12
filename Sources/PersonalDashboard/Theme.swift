@@ -22,12 +22,14 @@ enum Theme {
     static let redFill = adaptive(0xCF2A5C, 0xAC2851)
     static let flatFill = adaptive(0x6A6A6A, 0x464646)
 
-    /// Market status: a brighter light in a see-through pill. The pill colors are deep so white
-    /// text still reads once the page shows through.
-    static let openPill = adaptive(0x17604A, 0x1F7358)
-    static let openLight = adaptive(0x7CF5C8, 0x7CF5C8)
-    static let closedPill = adaptive(0x9F2049, 0xB52A55)
-    static let closedLight = adaptive(0xFF9DB9, 0xFF9DB9)
+    /// Market status: a half see-through pill with a brighter light in it. On white the pill turns
+    /// pale, so its text is dark there and white in dark mode.
+    static let openPill = adaptive(0x32A777, 0x1F8A68)
+    static let openLight = adaptive(0x00B070, 0x7CF5C8)
+    static let openText = adaptive(0x0B3A2A, 0xFFFFFF)
+    static let closedPill = adaptive(0xDD2F64, 0xC93462)
+    static let closedLight = adaptive(0xF0104F, 0xFF9DB9)
+    static let closedText = adaptive(0x560D26, 0xFFFFFF)
 
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
