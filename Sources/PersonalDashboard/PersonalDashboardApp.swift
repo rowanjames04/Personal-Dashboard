@@ -8,16 +8,20 @@ struct PersonalDashboardApp: App {
         Window("Personal Dashboard", id: "main") {
             RootView()
                 .environment(model)
-                .frame(minWidth: 900, minHeight: 600)
+                .frame(minWidth: 960, minHeight: 620)
                 .task { model.start() }
         }
-        .defaultSize(width: 1180, height: 800)
+        .windowStyle(.hiddenTitleBar)
+        .defaultSize(width: 1180, height: 820)
         .commands {
             CommandGroup(after: .appInfo) {
                 Button("Check for Updates…") {
                     model.showingUpdate = true
                     Task { await model.checkForUpdate() }
                 }
+            }
+            CommandGroup(replacing: .appSettings) {
+                Button("Settings…") { model.page = .settings }.keyboardShortcut(",")
             }
             CommandGroup(after: .toolbar) {
                 Button("Refresh") { model.refreshAll() }.keyboardShortcut("r")
@@ -29,7 +33,5 @@ struct PersonalDashboardApp: App {
                 Divider()
             }
         }
-
-        Settings { SettingsView().environment(model) }
     }
 }

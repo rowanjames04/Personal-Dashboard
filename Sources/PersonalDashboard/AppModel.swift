@@ -3,15 +3,8 @@ import DashboardCore
 import Observation
 
 enum Page: String, CaseIterable, Identifiable {
-    case overview = "Overview", stocks = "Stocks", news = "News"
+    case overview = "Overview", stocks = "Stocks", news = "News", settings = "Settings"
     var id: String { rawValue }
-    var icon: String {
-        switch self {
-        case .overview: "square.grid.2x2"
-        case .stocks: "chart.line.uptrend.xyaxis"
-        case .news: "newspaper"
-        }
-    }
 }
 
 enum UpdateState: Equatable {
@@ -25,7 +18,8 @@ final class AppModel {
     static let defaultWatchlist = ["^GSPC", "^IXIC", "^DJI", "^VIX", "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA"]
     static let idleInterval: TimeInterval = 120
 
-    var page: Page? = .overview
+    var page = Page.overview
+    var newsCategory: NewsCategory?
     var selectedSymbol: String?
 
     // Markets. To change price source, swap the provider here.
