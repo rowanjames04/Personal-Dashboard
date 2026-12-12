@@ -1,27 +1,17 @@
 import AppKit
-import Charts
 import DashboardCore
 import SwiftUI
 
-extension Color {
-    static let gain = adaptive(light: 0x006C10, dark: 0x53C556)
-    static let loss = adaptive(light: 0xC42B2C, dark: 0xFF6B66)
-
-    private static func adaptive(light: Int, dark: Int) -> Color {
-        Color(nsColor: NSColor(name: nil) { appearance in
-            let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light
-            return NSColor(srgbRed: CGFloat(hex >> 16 & 255) / 255, green: CGFloat(hex >> 8 & 255) / 255,
-                           blue: CGFloat(hex & 255) / 255, alpha: 1)
-        })
-    }
-}
-
 extension Quote {
-    var tint: Color { change == 0 ? .secondary : change > 0 ? .gain : .loss }
-    /// Indices are tickers like ^GSPC, which nobody reads.
     var shortTitle: String {
         let common = ["^IXIC": "Nasdaq", "^DJI": "Dow Jones", "^VIX": "VIX"]
         return isIndex ? common[symbol] ?? name : symbol
+    }
+
+    /// "Apple" rather than "Apple Inc."
+    var companyName: String {
+        name.replacingOccurrences(of: #",?\s+(Inc|Incorporated|Corporation|Corp|Company|Ltd|Limited|plc|N\.V)\.?$"#,
+                                  with: "", options: [.regularExpression, .caseInsensitive])
     }
 
     func format(_ value: Double) -> String {
@@ -46,76 +36,147 @@ extension Date {
     }
 }
 
-struct ChangeLabel: View {
+/// "↗ $1.96 (1.56%) today"
+struct ChangeLine: View {
     let quote: Quote
-    var showsAmount = false
+    let price: Double
+    let period: String
 
     var body: some View {
-        HStack(spacing: 3) {
-            Image(systemName: quote.change == 0 ? "minus" : quote.change > 0 ? "arrow.up" : "arrow.down")
-                .imageScale(.small)
-                .accessibilityLabel(quote.change > 0 ? "Up" : quote.change < 0 ? "Down" : "Unchanged")
-            if showsAmount { Text(quote.format(abs(quote.change))) }
-            Text(showsAmount ? "(\(percent))" : percent)
+        let change = price - quote.baseline
+        let percent = quote.baseline == 0 ? 0 : abs(change / quote.baseline * 100)
+        HStack(spacing: 5) {
+            Image(systemName: change == 0 ? "arrow.right" : change > 0 ? "arrow.up.right" : "arrow.down.right")
+                .font(.system(size: 11, weight: .semibold))
+                .accessibilityLabel(change > 0 ? "Up" : change < 0 ? "Down" : "Unchanged")
+            Text("\(quote.format(abs(change))) (\(percent.formatted(.number.precision(.fractionLength(2))))%) \(period)")
         }
-        .fontWeight(.medium)
-        .monospacedDigit()
-        .foregroundStyle(quote.tint)
+        .sans(14, .medium)
+        .foregroundStyle(change == 0 ? Theme.muted : change > 0 ? Theme.greenText : Theme.redText)
     }
-
-    private var percent: String { abs(quote.changePercent).formatted(.number.precision(.fractionLength(2))) + "%" }
 }
 
-struct Sparkline: View {
+/// Solid "+1.56%" chip.
+struct ChangeChip: View {
     let quote: Quote
 
     var body: some View {
-        let prices = quote.points.map(\.price)
-        let low = min(prices.min() ?? 0, quote.baseline), high = max(prices.max() ?? 1, quote.baseline)
-        Chart {
-            RuleY(value: quote.baseline)
-            ForEach(Array(prices.enumerated()), id: \.offset) { index, price in
-                LineMark(x: .value("Time", index), y: .value("Price", price))
-            }
-            .foregroundStyle(quote.tint)
-            .lineStyle(StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-        }
-        .chartXScale(domain: 0...max(prices.count - 1, quote.fullDayPointCount ?? 1, 1))
-        .chartYScale(domain: low...max(high, low + 0.0001))
-        .chartXAxis(.hidden)
-        .chartYAxis(.hidden)
-        .accessibilityHidden(true)
+        Text(quote.changePercent.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always(includingZero: false))) + "%")
+            .sans(12, .medium)
+            .foregroundStyle(.white)
+            .frame(width: 70, height: 24)
+            .background(quote.change >= 0 ? Theme.greenFill : Theme.redFill, in: .rect(cornerRadius: 5))
     }
 }
 
-/// Dashed line at the previous close.
-struct RuleY: ChartContent {
-    let value: Double
-    var body: some ChartContent {
-        RuleMark(y: .value("Previous close", value))
-            .foregroundStyle(Color.secondary.opacity(0.6))
-            .lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+/// Stands in for a company logo.
+struct Badge: View {
+    let text: String
+    var size: CGFloat = 32
+
+    var body: some View {
+        Text(text.trimmingCharacters(in: .punctuationCharacters.union(.symbols)).prefix(1))
+            .serif(size * 0.5)
+            .foregroundStyle(Theme.ink)
+            .frame(width: size, height: size)
+            .background(Theme.raised, in: .circle)
+            .overlay { Circle().strokeBorder(Theme.line) }
+            .accessibilityHidden(true)
     }
 }
 
-struct Card: ViewModifier {
+struct QuoteRow: View {
+    let symbol: String
+    let quote: Quote?
+    var selected = false
     @State private var hovering = false
-    var interactive = false
+
+    var body: some View {
+        HStack(spacing: 10) {
+            Badge(text: quote?.shortTitle ?? symbol)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(quote?.shortTitle ?? symbol).sans(14, .medium).foregroundStyle(Theme.ink)
+                Text(quote.map { $0.isIndex ? "Index" : $0.companyName } ?? "No price yet")
+                    .sans(12).foregroundStyle(Theme.muted)
+            }
+            .lineLimit(1)
+            Spacer(minLength: 6)
+            if let quote {
+                Text(quote.format(quote.price)).sans(14).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
+                ChangeChip(quote: quote)
+            }
+        }
+        .padding(.horizontal, 10)
+        .frame(height: 52)
+        .background {
+            if selected {
+                RoundedRectangle(cornerRadius: 10).fill(Theme.raised).shadow(color: .black.opacity(0.08), radius: 8, y: 2)
+            } else if hovering {
+                RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(0.04))
+            }
+        }
+        .contentShape(.rect)
+        .onHover { hovering = $0 }
+    }
+}
+
+struct SectionTitle: View {
+    let title: String
+    var action: (() -> Void)?
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text(title).sans(18, .medium).foregroundStyle(Theme.ink)
+            Spacer()
+            if let action {
+                Button("See all", action: action).buttonStyle(.plain).sans(13, .medium).foregroundStyle(Theme.greenText)
+            }
+        }
+    }
+}
+
+struct Notice: View {
+    let text: String
+    var body: some View {
+        Label(text, systemImage: "exclamationmark.triangle").sans(13).foregroundStyle(Theme.muted)
+    }
+}
+
+struct EmptyMessage: View {
+    let title: String
+    let detail: String
+    var body: some View {
+        VStack(spacing: 8) {
+            Text(title).serif(24).foregroundStyle(Theme.ink)
+            Text(detail).sans(14).foregroundStyle(Theme.muted)
+        }
+        .multilineTextAlignment(.center)
+        .padding(40)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+    }
+}
+
+// MARK: News
+
+private struct ArticleActions: ViewModifier {
+    @Environment(AppModel.self) private var model
+    let article: Article
 
     func body(content: Content) -> some View {
-        content
-            .background(Color(nsColor: .controlBackgroundColor), in: .rect(cornerRadius: 10))
-            .overlay {
-                RoundedRectangle(cornerRadius: 10)
-                    .strokeBorder(.primary.opacity(interactive && hovering ? 0.25 : 0.09))
+        Button { model.open(article) } label: { content }
+            .buttonStyle(.plain)
+            .help(article.url.absoluteString)
+            .contextMenu {
+                Button("Open in Browser") { model.open(article) }
+                if let comments = article.commentsURL {
+                    Button("Open Hacker News Discussion") { NSWorkspace.shared.open(comments) }
+                }
+                Button("Copy Link") {
+                    NSPasteboard.general.clearContents()
+                    NSPasteboard.general.setString(article.url.absoluteString, forType: .string)
+                }
             }
-            .contentShape(.rect(cornerRadius: 10))
-            .onHover { hovering = $0 }
     }
-}
-
-extension View {
-    func card(interactive: Bool = false) -> some View { modifier(Card(interactive: interactive)) }
 }
 
 struct ArticleRow: View {
@@ -125,47 +186,60 @@ struct ArticleRow: View {
     var showsImage = true
 
     var body: some View {
-        Button { model.open(article) } label: {
-            HStack(alignment: .top, spacing: 12) {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(article.title)
-                        .font(.body.weight(.medium))
-                        .foregroundStyle(model.isRead(article) ? .secondary : .primary)
-                        .lineLimit(2)
-                        .fixedSize(horizontal: false, vertical: true)
-                    if showsSummary, !article.summary.isEmpty {
-                        Text(article.summary).font(.callout).foregroundStyle(.secondary).lineLimit(2)
-                    }
-                    Text("\(article.source.name), \(article.date.ago)").font(.caption).foregroundStyle(.secondary)
+        HStack(alignment: .top, spacing: 16) {
+            VStack(alignment: .leading, spacing: 5) {
+                Text(article.title)
+                    .sans(15, .medium)
+                    .foregroundStyle(model.isRead(article) ? Theme.muted : Theme.ink)
+                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
+                if showsSummary, !article.summary.isEmpty {
+                    Text(article.summary).sans(13).foregroundStyle(Theme.muted).lineLimit(2).lineSpacing(2)
                 }
-                .multilineTextAlignment(.leading)
-                Spacer(minLength: 0)
-                if showsImage, let image = article.imageURL {
-                    Thumbnail(url: image).frame(width: 84, height: 56).clipShape(.rect(cornerRadius: 6))
-                }
+                Text("\(article.source.name), \(article.date.ago)").sans(12).foregroundStyle(Theme.muted)
             }
-            .padding(.vertical, 10)
-            .contentShape(.rect)
-        }
-        .buttonStyle(.plain)
-        .help(article.url.absoluteString)
-        .contextMenu {
-            Button("Open in Browser") { model.open(article) }
-            if let comments = article.commentsURL {
-                Button("Open Hacker News Discussion") { NSWorkspace.shared.open(comments) }
-            }
-            Button("Copy Link") {
-                NSPasteboard.general.clearContents()
-                NSPasteboard.general.setString(article.url.absoluteString, forType: .string)
+            .multilineTextAlignment(.leading)
+            Spacer(minLength: 0)
+            if showsImage, let image = article.imageURL {
+                Thumbnail(url: image).frame(width: 88, height: 60).clipShape(.rect(cornerRadius: 8))
             }
         }
+        .padding(.vertical, 14)
+        .contentShape(.rect)
+        .modifier(ArticleActions(article: article))
     }
+}
+
+struct LeadStory: View {
+    let article: Article
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Spacer(minLength: 48)
+            Text(article.title).serif(28).foregroundStyle(.white).lineLimit(3)
+            if !article.summary.isEmpty {
+                Text(article.summary).sans(14).foregroundStyle(.white.opacity(0.75)).lineLimit(2).lineSpacing(2)
+            }
+            Text("\(article.source.name), \(article.date.ago)").sans(12).foregroundStyle(.white.opacity(0.75))
+        }
+        .multilineTextAlignment(.leading)
+        .padding(24)
+        .frame(maxWidth: .infinity, minHeight: 230, alignment: .bottomLeading)
+        .background(NightPanel())
+        .clipShape(.rect(cornerRadius: 16))
+        .contentShape(.rect)
+        .modifier(ArticleActions(article: article))
+    }
+}
+
+struct Rule: View {
+    var body: some View { Theme.line.frame(height: 1) }
 }
 
 struct Thumbnail: View {
     let url: URL
     var body: some View {
-        Color.primary.opacity(0.06)
+        Theme.panel
             .overlay {
                 AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
             }

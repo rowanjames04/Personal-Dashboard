@@ -21,6 +21,7 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
   - `FeedParser.swift`: RSS and Atom parsing
   - `Updater.swift`: update check, build and bundle swap
 - `Sources/PersonalDashboard`: the app. `AppModel.swift` holds all state; `Views/` has one file per screen
+  - `Theme.swift`: colors, type, buttons. `Views/PricePanel.swift`: the price headline, chart and range picker
 - `Resources`, `VERSION`: icon, Info.plist template, version number
 
 ## Things to know
@@ -33,7 +34,17 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
 - A build with uncommitted changes has no commit recorded and shows as a "local build".
 - Whatever is on `main` gets built and run by the installed app, so `main` must always build. `build-app.sh` must stay non-interactive, and must keep writing to `<output>/Personal Dashboard.app`.
 - Feed content is untrusted. Only http(s) links are allowed and markup is stripped.
-- Green and red always come with an arrow, so color is never the only signal.
+- Green and red always come with an arrow or a +/- sign, so color is never the only signal.
+
+## Look
+
+Modelled on the Stake trading app, not on Apple's own apps. Don't use Stake's logo, name or licensed fonts.
+
+- Serif (Charter) for prices, page titles and lead headlines. Helvetica Neue for everything else.
+- Colors and fonts come from `Theme.swift` only. No system colors, sidebars, `List`s or grouped `Form`s.
+- Green and red mean up and down. Green is also the one accent for selected controls.
+- The dark gradient `NightPanel` is for one lead story per screen.
+- Check both light and dark.
 
 ## Git
 
