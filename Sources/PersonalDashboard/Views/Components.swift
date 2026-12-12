@@ -65,7 +65,7 @@ struct ChangeChip: View {
             .sans(12, .medium)
             .foregroundStyle(.white)
             .frame(width: 70, height: 24)
-            .background(quote.change >= 0 ? Theme.greenFill : Theme.redFill, in: .rect(cornerRadius: 5))
+            .background(quote.change == 0 ? Theme.flatFill : quote.change > 0 ? Theme.greenFill : Theme.redFill, in: .rect(cornerRadius: 5))
     }
 }
 

@@ -20,6 +20,7 @@ enum Theme {
     static let redText = adaptive(0xCF2A5C, 0xE0607F)
     static let greenFill = adaptive(0x27805B, 0x22785C)
     static let redFill = adaptive(0xCF2A5C, 0xAC2851)
+    static let flatFill = adaptive(0x6A6A6A, 0x464646)
 
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
