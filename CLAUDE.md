@@ -45,6 +45,7 @@ Modelled on the Stake trading app, not on Apple's own apps. Don't use Stake's lo
 - Colors and fonts come from `Theme.swift` only. No system colors, sidebars, `List`s or grouped `Form`s.
 - Green and red mean up and down. Green is also the one accent for selected controls.
 - The dark gradient `NightPanel` is for one lead story per screen.
+- The active tab in `TabStrip` joins the page below, so the top of every page must be `Theme.paper`.
 - Check both light and dark.
 
 ## Git

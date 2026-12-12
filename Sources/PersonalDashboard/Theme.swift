@@ -6,6 +6,8 @@ import SwiftUI
 enum Theme {
     static let paper = adaptive(0xFFFFFF, 0x0F0F0F)
     static let panel = adaptive(0xF6F6F6, 0x181818)
+    /// Behind the tabs.
+    static let strip = adaptive(0xE7E7E7, 0x242424)
     /// A row or control lifted off a panel.
     static let raised = adaptive(0xFFFFFF, 0x272727)
     static let line = adaptive(0xE7E7E7, 0x272727)

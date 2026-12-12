@@ -16,11 +16,12 @@ struct StocksView: View {
                         .buttonStyle(PillButton(kind: .ink))
                         .popover(isPresented: $adding, arrowEdge: .bottom) { AddTicker() }
                 }
-                .padding([.horizontal, .top], 20)
+                .padding([.horizontal, .top], 18)
                 list
             }
-            .frame(width: 360)
-            .background(Theme.panel)
+            .frame(width: 350)
+            .background(Theme.panel, in: .rect(cornerRadius: 16))
+            .padding([.leading, .vertical], 20)
             if let symbol = model.shownSymbol {
                 StockDetail(symbol: symbol).id(symbol)
             } else {
