@@ -19,7 +19,10 @@ extension Color {
 extension Quote {
     var tint: Color { change == 0 ? .secondary : change > 0 ? .gain : .loss }
     /// Indices are tickers like ^GSPC, which nobody reads.
-    var shortTitle: String { isIndex ? name : symbol }
+    var shortTitle: String {
+        let common = ["^IXIC": "Nasdaq", "^DJI": "Dow Jones", "^VIX": "VIX"]
+        return isIndex ? common[symbol] ?? name : symbol
+    }
 
     func format(_ value: Double) -> String {
         let digits = abs(value) < 1 && value != 0 ? 4 : 2
