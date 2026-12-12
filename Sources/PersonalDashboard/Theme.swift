@@ -22,6 +22,12 @@ enum Theme {
     static let redFill = adaptive(0xCF2A5C, 0xAC2851)
     static let flatFill = adaptive(0x6A6A6A, 0x464646)
 
+    /// Market status: a deep pill with a brighter light in it, the same in light and dark.
+    static let openPill = adaptive(0x22785C, 0x22785C)
+    static let openLight = adaptive(0x7CF5C8, 0x7CF5C8)
+    static let closedPill = adaptive(0xAC2851, 0xAC2851)
+    static let closedLight = adaptive(0xFF9DB9, 0xFF9DB9)
+
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light

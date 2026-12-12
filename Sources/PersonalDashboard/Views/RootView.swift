@@ -62,13 +62,28 @@ private struct MarketStatus: View {
         if let error = model.marketError {
             Notice(text: error).lineLimit(1)
         } else if let updated = model.quotesUpdated {
-            HStack(spacing: 7) {
-                Circle().fill(model.anyMarketOpen ? Theme.green : Theme.muted).frame(width: 7, height: 7)
-                Text(model.anyMarketOpen ? "Market open" : "Market closed")
-            }
-            .sans(13)
-            .foregroundStyle(Theme.muted)
-            .help("Prices updated \(updated.formatted(date: .omitted, time: .shortened))")
+            MarketPill(open: model.anyMarketOpen)
+                .help("Prices updated \(updated.formatted(date: .omitted, time: .shortened))")
         }
+    }
+}
+
+struct MarketPill: View {
+    let open: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Circle()
+                .fill(open ? Theme.openLight : Theme.closedLight)
+                .frame(width: 8, height: 8)
+                .background { Circle().fill((open ? Theme.openLight : Theme.closedLight).opacity(0.35)).padding(-3) }
+            Text(open ? "Market open" : "Market closed")
+        }
+        .sans(13, .medium)
+        .foregroundStyle(.white)
+        .padding(.leading, 13)
+        .padding(.trailing, 14)
+        .frame(height: 30)
+        .background(open ? Theme.openPill : Theme.closedPill, in: .capsule)
     }
 }
