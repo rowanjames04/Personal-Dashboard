@@ -15,12 +15,14 @@ enum UpdateState: Equatable {
 
 @MainActor @Observable
 final class AppModel {
-    static let defaultWatchlist = ["^GSPC", "^IXIC", "^DJI", "^VIX", "AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA"]
+    static let defaultWatchlist = ["AAPL", "MSFT", "NVDA", "GOOGL", "AMZN", "META", "TSLA"]
     static let idleInterval: TimeInterval = 120
 
     var page = Page.overview
     var newsCategory: NewsCategory?
+    /// The stock shown on both Overview and Stocks.
     var selectedSymbol: String?
+    var shownSymbol: String? { selectedSymbol ?? watchlist.first }
 
     // Markets. To change price source, swap the provider here.
     let market: any MarketDataProvider = YahooProvider()
@@ -94,8 +96,6 @@ final class AppModel {
 
     // MARK: Markets
 
-    var indices: [Quote] { watchlist.compactMap { quotes[$0] }.filter(\.isIndex) }
-    var stocks: [Quote] { watchlist.compactMap { quotes[$0] }.filter { !$0.isIndex } }
     var anyMarketOpen: Bool { quotes.values.contains { $0.isMarketOpen() } }
 
     func refreshQuotes() async {
@@ -135,11 +135,6 @@ final class AppModel {
     func resetWatchlist() {
         watchlist = Self.defaultWatchlist
         Task { await refreshQuotes() }
-    }
-
-    func open(_ symbol: String) {
-        selectedSymbol = symbol
-        page = .stocks
     }
 
     // MARK: News

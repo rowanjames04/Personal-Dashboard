@@ -21,14 +21,11 @@ struct StocksView: View {
             }
             .frame(width: 360)
             .background(Theme.panel)
-            if let symbol = model.selectedSymbol {
+            if let symbol = model.shownSymbol {
                 StockDetail(symbol: symbol).id(symbol)
             } else {
                 EmptyMessage(title: "Nothing selected", detail: "Pick a stock from your watchlist, or add a ticker.")
             }
-        }
-        .onAppear {
-            if model.selectedSymbol == nil { model.selectedSymbol = model.stocks.first?.symbol ?? model.watchlist.first }
         }
     }
 
@@ -36,7 +33,7 @@ struct StocksView: View {
         ScrollView {
             VStack(spacing: 2) {
                 ForEach(model.watchlist, id: \.self) { symbol in
-                    let selected = symbol == model.selectedSymbol
+                    let selected = symbol == model.shownSymbol
                     Button {
                         model.selectedSymbol = symbol
                         listFocused = true
@@ -54,11 +51,11 @@ struct StocksView: View {
         .focusEffectDisabled()
         .focused($listFocused)
         .onMoveCommand { direction in
-            guard let current = model.selectedSymbol, let index = model.watchlist.firstIndex(of: current) else { return }
+            guard let current = model.shownSymbol, let index = model.watchlist.firstIndex(of: current) else { return }
             let next = direction == .up ? index - 1 : direction == .down ? index + 1 : index
             if model.watchlist.indices.contains(next) { model.selectedSymbol = model.watchlist[next] }
         }
-        .onDeleteCommand { if let symbol = model.selectedSymbol { model.remove(symbol) } }
+        .onDeleteCommand { if let symbol = model.shownSymbol { model.remove(symbol) } }
     }
 }
 

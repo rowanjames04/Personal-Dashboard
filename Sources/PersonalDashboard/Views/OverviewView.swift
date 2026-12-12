@@ -3,19 +3,13 @@ import SwiftUI
 
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
-    @State private var chosenIndex: String?
-
-    private var featured: String? { chosenIndex ?? model.indices.first?.symbol ?? model.watchlist.first }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 44) {
                 HStack(alignment: .top, spacing: 36) {
-                    VStack(alignment: .leading, spacing: 24) {
-                        if let featured { PricePanel(symbol: featured, chartHeight: 310).id(featured) }
-                        if model.indices.count > 1 { indices }
-                    }
-                    if !model.stocks.isEmpty { watchlist.frame(width: 350) }
+                    if let symbol = model.shownSymbol { PricePanel(symbol: symbol, chartHeight: 396).id(symbol) }
+                    if !model.watchlist.isEmpty { watchlist.frame(width: 350) }
                 }
                 if !model.articles.isEmpty { news }
                 else if model.loadingNews { ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 160) }
@@ -26,36 +20,17 @@ struct OverviewView: View {
         }
     }
 
-    private var indices: some View {
-        HStack(spacing: 8) {
-            ForEach(model.indices) { quote in
-                let chosen = quote.symbol == featured
-                Button { chosenIndex = quote.symbol } label: {
-                    VStack(alignment: .leading, spacing: 6) {
-                        Text(quote.shortTitle).sans(13).foregroundStyle(chosen ? Theme.ink : Theme.muted)
-                        Text(quote.changePercent.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always(includingZero: false))) + "%")
-                            .sans(15, .medium)
-                            .foregroundStyle(quote.change >= 0 ? Theme.greenText : Theme.redText)
-                    }
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(12)
-                    .background(Theme.panel, in: .rect(cornerRadius: 10))
-                    .overlay { if chosen { RoundedRectangle(cornerRadius: 10).strokeBorder(Theme.ink, lineWidth: 1.5) } }
-                    .contentShape(.rect)
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(chosen ? .isSelected : [])
-            }
-        }
-    }
-
     private var watchlist: some View {
         VStack(alignment: .leading, spacing: 8) {
             SectionTitle(title: "Watchlist") { model.page = .stocks }.padding(.horizontal, 10)
             VStack(spacing: 0) {
-                ForEach(model.stocks.prefix(12)) { quote in
-                    Button { model.open(quote.symbol) } label: { QuoteRow(symbol: quote.symbol, quote: quote) }.buttonStyle(.plain)
+                ForEach(model.watchlist.prefix(12), id: \.self) { symbol in
+                    let selected = symbol == model.shownSymbol
+                    Button { model.selectedSymbol = symbol } label: {
+                        QuoteRow(symbol: symbol, quote: model.quotes[symbol], selected: selected)
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
         }
