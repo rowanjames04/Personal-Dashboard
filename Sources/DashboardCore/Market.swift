@@ -1,0 +1,69 @@
+import Foundation
+
+public enum ChartRange: String, CaseIterable, Identifiable, Sendable {
+    case day = "1D", week = "5D", month = "1M", halfYear = "6M", year = "1Y", fiveYears = "5Y"
+    public var id: String { rawValue }
+}
+
+public struct PricePoint: Sendable, Equatable {
+    public let date: Date
+    public let price: Double
+    public init(date: Date, price: Double) {
+        self.date = date
+        self.price = price
+    }
+}
+
+/// A symbol's current price plus the price series for one chart range.
+public struct Quote: Identifiable, Sendable {
+    public var id: String { symbol }
+    public let symbol: String
+    public let name: String
+    public let exchange: String
+    public let currency: String?
+    public let isIndex: Bool
+    public let price: Double
+    /// Close before the first point of the series: yesterday's close for `.day`.
+    public let baseline: Double
+    public let dayHigh: Double?
+    public let dayLow: Double?
+    public let yearHigh: Double?
+    public let yearLow: Double?
+    public let volume: Double?
+    public let asOf: Date
+    public let session: DateInterval?
+    /// How many points a full trading day holds, so a partial day doesn't stretch to full width.
+    public let fullDayPointCount: Int?
+    public let points: [PricePoint]
+
+    public var change: Double { price - baseline }
+    public var changePercent: Double { baseline == 0 ? 0 : change / baseline * 100 }
+    public func isMarketOpen(at date: Date = .now) -> Bool { session.map { $0.start <= date && date < $0.end } ?? false }
+}
+
+public struct SymbolMatch: Identifiable, Sendable {
+    public var id: String { symbol }
+    public let symbol: String
+    public let name: String
+    public let exchange: String
+    public let kind: String
+}
+
+public enum MarketDataError: LocalizedError, Equatable {
+    case unknownSymbol(String), rateLimited, badResponse(Int)
+    public var errorDescription: String? {
+        switch self {
+        case .unknownSymbol(let symbol): "No price data for \(symbol)."
+        case .rateLimited: "The price source is limiting requests. Slowing down."
+        case .badResponse(let code): "The price source returned an error (\(code))."
+        }
+    }
+}
+
+/// The only thing the app knows about a price source. Add a provider by conforming to this
+/// and swapping it in `AppModel`.
+public protocol MarketDataProvider: Sendable {
+    var name: String { get }
+    func quote(for symbol: String, range: ChartRange) async throws -> Quote
+    func search(_ text: String) async throws -> [SymbolMatch]
+}
