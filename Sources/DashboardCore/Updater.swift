@@ -59,18 +59,20 @@ public struct Updater: Sendable {
     }
 
     /// Starts a helper that waits for `pid` to exit, swaps the bundles and opens the new one.
-    /// If the swap fails, the old app is put back. `newApp` is removed so Spotlight only finds one copy.
+    /// If the swap fails, the old app is put back. `newApp` is moved, not copied, so only one copy is left.
     public static func swapAfterExit(of pid: Int32, newApp: URL, installedApp: URL, relaunch: Bool = true) throws {
         let script = """
         pid=$1; new=$2; target=$3; relaunch=$4
         for _ in $(seq 1 150); do kill -0 "$pid" 2>/dev/null || break; sleep 0.2; done
         kill -0 "$pid" 2>/dev/null && exit 1
-        staged="$target.new"; backup="$target.old"
-        rm -rf "$staged" "$backup"
-        if ditto "$new" "$staged" && mv "$target" "$backup"; then
-          if mv "$staged" "$target"; then rm -rf "$backup" "$new"; else mv "$backup" "$target"; fi
+        # Never rename a folder to .app in place: Finder goes on opening it as a folder.
+        previous="$(dirname "$new")/previous"
+        rm -rf "$previous"; mkdir -p "$previous"
+        old="$previous/$(basename "$target")"
+        if mv "$target" "$old"; then
+          mv "$new" "$target" || { rm -rf "$target"; mv "$old" "$target"; }
         fi
-        rm -rf "$staged"
+        [ -d "$target" ] && rm -rf "$previous"
         [ "$relaunch" = 1 ] && open "$target"
         """
         let process = Process()

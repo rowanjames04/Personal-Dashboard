@@ -43,9 +43,8 @@ echo "Built $app"
 
 if [ "$install" = 1 ]; then
   target="/Applications/$name.app"
-  rm -rf "$target.new"
-  mv "$app" "$target.new" # Moved, not copied, so Spotlight only finds one app.
+  # Move the finished .app in whole. Renaming a folder to .app in place makes Finder open it as a folder.
   rm -rf "$target"
-  mv "$target.new" "$target"
+  mv "$app" "$target"
   echo "Installed $target (quit and reopen it if it was running)"
 fi

@@ -61,4 +61,18 @@ import Testing
         #expect(try String(contentsOf: target.appending(path: "v"), encoding: .utf8) == "new\n")
         #expect(try FileManager.default.contentsOfDirectory(atPath: root.path).sorted() == ["old.app"])
     }
+
+    @Test func failedSwapKeepsTheOldApp() async throws {
+        try FileManager.default.createDirectory(at: root.appending(path: "dist"), withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        try sh("mkdir old.app; echo old > old.app/v")
+        let finished = Process()
+        finished.executableURL = URL(filePath: "/usr/bin/true")
+        try finished.run()
+        finished.waitUntilExit()
+        let target = root.appending(path: "old.app")
+        try Updater.swapAfterExit(of: finished.processIdentifier, newApp: root.appending(path: "dist/missing.app"), installedApp: target, relaunch: false)
+        try await Task.sleep(for: .seconds(1))
+        #expect(try String(contentsOf: target.appending(path: "v"), encoding: .utf8) == "old\n")
+    }
 }
