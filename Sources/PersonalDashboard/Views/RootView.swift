@@ -53,6 +53,7 @@ struct TabStrip: View {
         .padding(.leading, 92) // Clears the window buttons.
         .padding(.trailing, 14)
         .frame(height: Self.height, alignment: .bottom)
+        .background(WindowDragArea())
         .background(Theme.strip)
     }
 }
@@ -84,6 +85,27 @@ private struct PageTab: View {
     }
 }
 
+/// Drags the window, and follows the system setting for double-clicking a title bar. macOS only
+/// does this for its own title bar, which is shorter than the strip.
+private struct WindowDragArea: NSViewRepresentable {
+    final class DragView: NSView {
+        override var mouseDownCanMoveWindow: Bool { false } // Handled here, for the full height.
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+
+        override func mouseDown(with event: NSEvent) {
+            guard event.clickCount == 2 else { window?.performDrag(with: event); return }
+            switch UserDefaults.standard.string(forKey: "AppleActionOnDoubleClick") {
+            case "None": break
+            case "Minimize": window?.performMiniaturize(nil)
+            default: window?.performZoom(nil)
+            }
+        }
+    }
+
+    func makeNSView(context: Context) -> DragView { DragView() }
+    func updateNSView(_ view: DragView, context: Context) {}
+}
+
 /// Rounded on top, with feet that curve outward past the frame at the bottom.
 private struct TabShape: Shape {
     func path(in rect: CGRect) -> Path {
@@ -110,6 +132,7 @@ private struct MarketStatus: View {
             Notice(text: error).lineLimit(1)
         } else if let updated = model.quotesUpdated {
             MarketPill(open: model.anyMarketOpen)
+                .overlay(WindowDragArea())
                 .help("Prices updated \(updated.formatted(date: .omitted, time: .shortened))")
         }
     }
