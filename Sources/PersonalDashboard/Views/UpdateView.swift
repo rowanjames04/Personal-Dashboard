@@ -7,19 +7,20 @@ struct UpdateView: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text(title).font(.title2.weight(.semibold))
-            content
+            Text(title).serif(28).foregroundStyle(Theme.ink)
+            content.sans(14).foregroundStyle(Theme.ink).lineSpacing(3)
             Spacer(minLength: 0)
             HStack {
                 Text("This build: \(model.builtCommit.map { String($0.prefix(7)) } ?? "local changes")")
-                    .font(.caption).foregroundStyle(.secondary).monospaced()
+                    .sans(12).foregroundStyle(Theme.muted)
                 Spacer()
-                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction)
+                Button("Close") { dismiss() }.keyboardShortcut(.cancelAction).buttonStyle(PillButton())
                 actions
             }
         }
-        .padding(20)
-        .frame(width: 480, height: 340)
+        .padding(28)
+        .frame(width: 520, height: 360)
+        .background(Theme.paper)
         .interactiveDismissDisabled(model.updateState == .installing)
     }
 
@@ -47,14 +48,14 @@ struct UpdateView: View {
         case .failed(let message):
             ScrollView { Text(message).font(.callout.monospaced()).textSelection(.enabled).frame(maxWidth: .infinity, alignment: .leading) }
         case .checked(.nothingPublished):
-            Text("Once you push the project to the main branch, updates will show up here.").foregroundStyle(.secondary)
+            Text("Once you push the project to the main branch, updates will show up here.").foregroundStyle(Theme.muted)
         case .checked(.upToDate):
-            Text("This is the latest version on the main branch.").foregroundStyle(.secondary)
+            Text("This is the latest version on the main branch.").foregroundStyle(Theme.muted)
         case .checked(.available(let commits)):
             CommitList(commits: commits)
         case .checked(.localBuild(let commits)):
             Text("It includes code that isn’t on GitHub. Installing the GitHub version replaces this build; your project folder isn’t touched.")
-                .foregroundStyle(.secondary)
+                .foregroundStyle(Theme.muted)
             CommitList(commits: commits)
         }
     }
@@ -63,10 +64,11 @@ struct UpdateView: View {
         switch model.updateState {
         case .checked(.available):
             Button("Update and Relaunch") { Task { await model.installUpdate() } }.keyboardShortcut(.defaultAction)
+                .buttonStyle(PillButton(kind: .primary))
         case .checked(.localBuild):
-            Button("Install GitHub Version") { Task { await model.installUpdate() } }
+            Button("Install GitHub Version") { Task { await model.installUpdate() } }.buttonStyle(PillButton(kind: .ink))
         case .checked, .failed:
-            Button("Check Again") { Task { await model.checkForUpdate() } }
+            Button("Check Again") { Task { await model.checkForUpdate() } }.buttonStyle(PillButton(kind: .ink))
         case .idle, .checking, .installing:
             EmptyView()
         }
@@ -82,7 +84,7 @@ private struct CommitList: View {
                     HStack(alignment: .firstTextBaseline) {
                         Text(commit.subject)
                         Spacer()
-                        Text(commit.date.ago).font(.caption).foregroundStyle(.secondary)
+                        Text(commit.date.ago).sans(12).foregroundStyle(Theme.muted)
                     }
                 }
             }
