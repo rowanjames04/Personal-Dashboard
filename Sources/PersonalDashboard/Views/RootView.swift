@@ -24,13 +24,16 @@ struct RootView: View {
     }
 }
 
-/// A strip of tabs level with the window buttons. The active tab shares the page's color and
+/// A strip of tabs beside the window buttons. Don't give the window a toolbar to center those
+/// buttons: it covers the strip and swallows clicks on the tabs. The active tab shares the page's color and
 /// flares out at the bottom, so it reads as part of the page.
 struct TabStrip: View {
+    static let height: CGFloat = 52
+
     @Environment(AppModel.self) private var model
 
     var body: some View {
-        HStack(spacing: 2) {
+        HStack(alignment: .bottom, spacing: 2) {
             ForEach(Page.allCases) { page in
                 PageTab(page: page, active: model.page == page) { model.page = page }
             }
@@ -45,11 +48,11 @@ struct TabStrip: View {
                 .help("Refresh prices and news (⌘R)")
                 .accessibilityLabel("Refresh")
             }
-            .padding(.bottom, 5)
+            .frame(height: Self.height)
         }
-        .padding(.leading, 88) // Clears the window buttons.
+        .padding(.leading, 92) // Clears the window buttons.
         .padding(.trailing, 14)
-        .frame(height: 38, alignment: .bottom)
+        .frame(height: Self.height, alignment: .bottom)
         .background(Theme.strip)
     }
 }
@@ -65,12 +68,12 @@ private struct PageTab: View {
             Text(page.rawValue)
                 .sans(13, .medium)
                 .foregroundStyle(active ? Theme.ink : Theme.muted)
-                .frame(width: 112, height: 32)
+                .frame(width: 112, height: TabStrip.height - 6)
                 .background {
                     if active {
                         TabShape().fill(Theme.paper)
                     } else if hovering {
-                        RoundedRectangle(cornerRadius: 7).fill(Theme.ink.opacity(0.06)).padding(.vertical, 3).padding(.horizontal, 4)
+                        RoundedRectangle(cornerRadius: 7).fill(Theme.ink.opacity(0.06)).padding(.vertical, 6).padding(.horizontal, 4)
                     }
                 }
                 .contentShape(.rect)
@@ -124,11 +127,11 @@ struct MarketPill: View {
                 .background { Circle().fill(.white.opacity(0.35)).padding(-3) }
             Text(open ? "Market open" : "Market closed")
         }
-        .sans(12, .medium)
+        .sans(13, .medium)
         .foregroundStyle(open ? Theme.openText : Theme.closedText)
-        .padding(.leading, 11)
-        .padding(.trailing, 12)
-        .frame(height: 26)
+        .padding(.leading, 13)
+        .padding(.trailing, 14)
+        .frame(height: 30)
         .background((open ? Theme.openPill : Theme.closedPill).opacity(0.5), in: .capsule)
         .overlay { Capsule(style: .circular).strokeBorder(light.opacity(0.3)) }
     }
