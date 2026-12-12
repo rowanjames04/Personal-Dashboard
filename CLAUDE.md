@@ -1,0 +1,38 @@
+# Personal Dashboard
+
+A native macOS app (SwiftUI, macOS 14+) for one user. It shows stock prices and tech, AI, market and security news, and updates itself from GitHub.
+
+## Commands
+
+- `swift build`: compile
+- `swift test`: run the tests (no network needed)
+- `scripts/build-app.sh`: build `dist/Personal Dashboard.app`
+- `scripts/build-app.sh --install`: also install it to `/Applications`
+- `swift scripts/make-icon.swift`: regenerate the app icon
+
+It's a plain Swift package with no Xcode project and no third-party dependencies. Keep it that way unless there's a strong reason.
+
+## Layout
+
+- `Sources/DashboardCore`: logic with no UI, covered by tests
+  - `Market.swift`: the `MarketDataProvider` protocol and quote types
+  - `YahooProvider.swift`: the current price source (unofficial API, no key)
+  - `News.swift`: the list of news sources, fetching, merging
+  - `FeedParser.swift`: RSS and Atom parsing
+  - `Updater.swift`: update check, build and bundle swap
+- `Sources/PersonalDashboard`: the app. `AppModel.swift` holds all state; `Views/` has one file per screen
+- `Resources`, `VERSION`: icon, Info.plist template, version number
+
+## Things to know
+
+- **To add a news source**, add one line to `NewsSource.all`. Check that the feed works and is still being updated first.
+- **To change the price source**, write a `MarketDataProvider` and swap it in `AppModel`. Keep API keys out of the repo, which is public.
+- **Updates**: `build-app.sh` stores the current commit in the app's Info.plist. The app compares that with `origin/main` using its own clone in `~/Library/Application Support/Personal Dashboard/source`, builds there, swaps the bundle and relaunches. It never touches this folder.
+- A build with uncommitted changes has no commit recorded and shows as a "local build".
+- Whatever is on `main` gets built and run by the installed app, so `main` must always build. `build-app.sh` must stay non-interactive, and must keep writing to `<output>/Personal Dashboard.app`.
+- Feed content is untrusted. Only http(s) links are allowed and markup is stripped.
+- Green and red always come with an arrow, so color is never the only signal.
+
+## Git
+
+Commit as you go, one commit per feature.
