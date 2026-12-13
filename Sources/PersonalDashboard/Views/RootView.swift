@@ -12,6 +12,7 @@ struct RootView: View {
                 case .overview: OverviewView()
                 case .stocks: StocksView()
                 case .news: NewsView()
+                case .backlog: BacklogView()
                 case .settings: SettingsView()
                 }
             }

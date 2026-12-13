@@ -3,7 +3,7 @@ import DashboardCore
 import Observation
 
 enum Page: String, CaseIterable, Identifiable {
-    case overview = "Overview", stocks = "Stocks", news = "News", settings = "Settings"
+    case overview = "Overview", stocks = "Stocks", news = "News", backlog = "Backlog", settings = "Settings"
     var id: String { rawValue }
 }
 
@@ -33,6 +33,8 @@ final class AppModel {
     private(set) var marketError: String?
     private(set) var quotesUpdated: Date?
     var refreshSeconds: Int { didSet { defaults.set(refreshSeconds, forKey: "refreshSeconds") } }
+
+    let backlog = Backlog()
 
     // News
     private(set) var disabledSources: Set<String> { didSet { defaults.set(Array(disabledSources), forKey: "disabledSources") } }

@@ -19,6 +19,7 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
   - `YahooProvider.swift`: the current price source (unofficial API, no key)
   - `News.swift`: the list of news sources, fetching, merging
   - `FeedParser.swift`: RSS and Atom parsing
+  - `Backlog.swift`: backlog entries and the JSON file they live in
   - `Updater.swift`: update check, build and bundle swap
 - `Sources/PersonalDashboard`: the app. `AppModel.swift` holds all state; `Views/` has one file per screen
   - `Theme.swift`: colors, type, buttons. `Views/PricePanel.swift`: the price headline, chart and range picker
@@ -34,6 +35,8 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
 - A build with uncommitted changes has no commit recorded and shows as a "local build".
 - Whatever is on `main` gets built and run by the installed app, so `main` must always build. `build-app.sh` must stay non-interactive, and must keep writing to `<output>/Personal Dashboard.app`.
 - The user's own watchlist lives in the app's preferences (`defaults read com.rowanjames.personal-dashboard watchlist`). The repo is public, so don't put it in `defaultWatchlist`.
+- The backlog (things to play, read, watch) is the user's own data, in `~/Library/Application Support/com.rowanjames.personal-dashboard/backlog.json`. It's the only copy: never overwrite or delete it, and keep old files loading if `BacklogItem` changes.
+- ASX tickers end in `.AX` (`WBC.AX`). `StockMarket` sorts symbols into the Stocks sub tabs.
 - Feed content is untrusted. Only http(s) links are allowed and markup is stripped.
 - Green and red always come with an arrow or a +/- sign, so color is never the only signal.
 
