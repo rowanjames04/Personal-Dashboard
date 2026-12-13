@@ -50,7 +50,8 @@ struct StocksView: View {
                         model.selectedSymbol = symbol
                         listFocused = true
                     } label: {
-                        QuoteRow(symbol: symbol, quote: model.quotes[symbol], selected: selected)
+                        QuoteRow(symbol: symbol, quote: model.quotes[symbol], selected: selected,
+                                 showsAmount: model.watchlistSort == .moveAmount)
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -94,15 +95,15 @@ private struct SortMenu: View {
         .buttonStyle(.plain)
         .menuIndicator(.hidden)
         .fixedSize()
-        .help("Biggest move compares each price with its previous close")
+        .help("Moves compare each price with its previous close")
         .accessibilityLabel("Sort by \(title(sort))")
     }
 
     private func title(_ sort: WatchlistSort) -> String {
         switch sort {
-        case .added: "Date added"
         case .alphabetical: "A to Z"
-        case .movement: "Biggest move"
+        case .movePercent: "Biggest move %"
+        case .moveAmount: "Biggest move $"
         }
     }
 }

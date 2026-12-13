@@ -60,19 +60,19 @@ public enum StockMarket: String, CaseIterable, Identifiable, Sendable {
 
 /// The order of the watchlist on Stocks. The raw values are saved in the app's preferences.
 public enum WatchlistSort: String, CaseIterable, Identifiable, Sendable {
-    case added, alphabetical, movement
+    case alphabetical, movePercent, moveAmount
     public var id: String { rawValue }
 
-    /// `changes` holds each symbol's change in percent. Up and down count the same for `.movement`,
-    /// and symbols without a price go last.
-    public func sorted(_ symbols: [String], changes: [String: Double]) -> [String] {
+    /// Up and down count the same for moves, and symbols without a price go last.
+    /// `.moveAmount` compares plain numbers, so A$1 counts the same as US$1.
+    public func sorted(_ symbols: [String], quotes: [String: Quote]) -> [String] {
+        let size: (String) -> Double
         switch self {
-        case .added: return symbols
         case .alphabetical: return symbols.sorted()
-        case .movement:
-            let size = { (symbol: String) in changes[symbol].map(abs) ?? -1 }
-            return symbols.sorted { (size($0), $1) > (size($1), $0) }
+        case .movePercent: size = { quotes[$0].map { abs($0.changePercent) } ?? -1 }
+        case .moveAmount: size = { quotes[$0].map { abs($0.change) } ?? -1 }
         }
+        return symbols.sorted { (size($0), $1) > (size($1), $0) }
     }
 }
 

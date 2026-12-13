@@ -25,10 +25,18 @@ import Testing
     }
 
     @Test func sortsWatchlist() {
+        func quote(_ symbol: String, from baseline: Double, to price: Double) -> (String, Quote) {
+            (symbol, Quote(symbol: symbol, name: symbol, exchange: "", currency: "USD", isIndex: false, price: price,
+                           baseline: baseline, dayHigh: nil, dayLow: nil, yearHigh: nil, yearLow: nil, volume: nil,
+                           asOf: .now, session: nil, fullDayPointCount: nil, points: []))
+        }
         let symbols = ["NVDA", "WBC.AX", "NEW", "AMC", "HAS"]
-        let changes = ["NVDA": 1.5, "WBC.AX": -3.2, "AMC": 1.5, "HAS": 0]
-        #expect(WatchlistSort.added.sorted(symbols, changes: changes) == symbols)
-        #expect(WatchlistSort.alphabetical.sorted(symbols, changes: changes) == ["AMC", "HAS", "NEW", "NVDA", "WBC.AX"])
-        #expect(WatchlistSort.movement.sorted(symbols, changes: changes) == ["WBC.AX", "AMC", "NVDA", "HAS", "NEW"])
+        let quotes = Dictionary(uniqueKeysWithValues: [
+            quote("NVDA", from: 200, to: 204), quote("WBC.AX", from: 40, to: 37),
+            quote("AMC", from: 4, to: 3), quote("HAS", from: 100, to: 100),
+        ])
+        #expect(WatchlistSort.alphabetical.sorted(symbols, quotes: quotes) == ["AMC", "HAS", "NEW", "NVDA", "WBC.AX"])
+        #expect(WatchlistSort.movePercent.sorted(symbols, quotes: quotes) == ["AMC", "WBC.AX", "NVDA", "HAS", "NEW"])
+        #expect(WatchlistSort.moveAmount.sorted(symbols, quotes: quotes) == ["NVDA", "WBC.AX", "AMC", "HAS", "NEW"])
     }
 }

@@ -15,7 +15,8 @@ extension Quote {
     }
 
     func format(_ value: Double) -> String {
-        let digits = abs(value) < 1 && value != 0 ? 4 : 2
+        // Extra decimals only for stocks that trade under $1.
+        let digits = abs(price) < 1 && value != 0 ? 4 : 2
         guard !isIndex, let currency, currency.count == 3, currency == currency.uppercased() else {
             return value.formatted(.number.precision(.fractionLength(digits)))
         }
@@ -58,16 +59,25 @@ struct ChangeLine: View {
     }
 }
 
-/// Solid "+1.56%" chip.
+/// Solid "+1.56%" chip, or "+$1.96" with `showsAmount`.
 struct ChangeChip: View {
     let quote: Quote
+    var showsAmount = false
 
     var body: some View {
-        Text(quote.changePercent.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always(includingZero: false))) + "%")
+        Text(text)
             .sans(12, .medium)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+            .padding(.horizontal, 4)
             .foregroundStyle(.white)
             .frame(width: 70, height: 24)
             .background(quote.change == 0 ? Theme.flatFill : quote.change > 0 ? Theme.greenFill : Theme.redFill, in: .rect(cornerRadius: 5))
+    }
+
+    private var text: String {
+        if showsAmount { return (quote.change > 0 ? "+" : quote.change < 0 ? "-" : "") + quote.format(abs(quote.change)) }
+        return quote.changePercent.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always(includingZero: false))) + "%"
     }
 }
 
@@ -91,6 +101,7 @@ struct QuoteRow: View {
     let symbol: String
     let quote: Quote?
     var selected = false
+    var showsAmount = false
     @State private var hovering = false
 
     var body: some View {
@@ -105,7 +116,7 @@ struct QuoteRow: View {
             Spacer(minLength: 6)
             if let quote {
                 Text(quote.format(quote.price)).sans(14).foregroundStyle(Theme.ink).lineLimit(1).layoutPriority(1)
-                ChangeChip(quote: quote)
+                ChangeChip(quote: quote, showsAmount: showsAmount)
             }
         }
         .padding(.horizontal, 10)

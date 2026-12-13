@@ -62,7 +62,7 @@ final class AppModel {
         watchlist = defaults.stringArray(forKey: "watchlist") ?? Self.defaultWatchlist
         disabledSources = Set(defaults.stringArray(forKey: "disabledSources") ?? [])
         readArticles = defaults.stringArray(forKey: "readArticles") ?? []
-        watchlistSort = defaults.string(forKey: "watchlistSort").flatMap(WatchlistSort.init) ?? .added
+        watchlistSort = defaults.string(forKey: "watchlistSort").flatMap(WatchlistSort.init) ?? .alphabetical
         refreshSeconds = defaults.object(forKey: "refreshSeconds") as? Int ?? 15
         let info = Bundle.main.infoDictionary ?? [:]
         let commit = info["DashboardCommit"] as? String ?? ""
@@ -119,7 +119,7 @@ final class AppModel {
 
     /// The watchlist under the open sub tab, sorted.
     var visibleWatchlist: [String] {
-        watchlistSort.sorted(marketWatchlist, changes: quotes.mapValues(\.changePercent))
+        watchlistSort.sorted(marketWatchlist, quotes: quotes)
     }
 
     /// The chosen stock, or the first in the sub tab when the chosen one isn't there. Ignores the
