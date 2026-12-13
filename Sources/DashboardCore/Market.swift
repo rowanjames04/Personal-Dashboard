@@ -41,6 +41,23 @@ public struct Quote: Identifiable, Sendable {
     public func isMarketOpen(at date: Date = .now) -> Bool { session.map { $0.start <= date && date < $0.end } ?? false }
 }
 
+/// Where a stock trades, read from Yahoo's symbol format: "WBC.AX" is the ASX, "NVDA" is the US.
+public enum StockMarket: String, CaseIterable, Identifiable, Sendable {
+    case wallStreet = "Wall St", asx = "ASX"
+    public var id: String { rawValue }
+
+    /// Nil for anything else: other exchanges, indices, currencies and futures.
+    public init?(symbol: String) {
+        if symbol.hasSuffix(".AX") {
+            self = .asx
+        } else if symbol.contains(where: { ".^=".contains($0) }) || symbol.hasSuffix("-USD") {
+            return nil
+        } else {
+            self = .wallStreet
+        }
+    }
+}
+
 public struct SymbolMatch: Identifiable, Sendable {
     public var id: String { symbol }
     public let symbol: String

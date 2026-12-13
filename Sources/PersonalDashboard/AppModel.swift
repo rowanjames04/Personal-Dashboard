@@ -23,6 +23,8 @@ final class AppModel {
     /// The stock shown on both Overview and Stocks.
     var selectedSymbol: String?
     var shownSymbol: String? { selectedSymbol ?? watchlist.first }
+    /// The sub tab open on Stocks. Nil shows every market.
+    var stockMarket: StockMarket?
 
     // Markets. To change price source, swap the provider here.
     let market: any MarketDataProvider = YahooProvider()
@@ -98,6 +100,25 @@ final class AppModel {
 
     var anyMarketOpen: Bool { quotes.values.contains { $0.isMarketOpen() } }
 
+    /// "Wall St open" or "ASX open". Their hours don't overlap.
+    var marketStatus: String {
+        guard anyMarketOpen else { return "Market closed" }
+        let open = Set(quotes.values.filter { $0.isMarketOpen() }.map { StockMarket(symbol: $0.symbol) })
+        if open.count == 1, let market = open.first ?? nil { return "\(market.rawValue) open" }
+        return "Market open"
+    }
+
+    /// The watchlist under the open sub tab.
+    var visibleWatchlist: [String] {
+        watchlist.filter { stockMarket == nil || StockMarket(symbol: $0) == stockMarket }
+    }
+
+    /// The chosen stock, or the first in the sub tab when the chosen one isn't there.
+    var visibleSymbol: String? {
+        let visible = visibleWatchlist
+        return shownSymbol.flatMap { visible.contains($0) ? $0 : nil } ?? visible.first
+    }
+
     func refreshQuotes() async {
         let provider = market
         var failure: Error?
@@ -123,6 +144,8 @@ final class AppModel {
     func add(_ symbol: String) {
         if !watchlist.contains(symbol) { watchlist.append(symbol) }
         selectedSymbol = symbol
+        // Switch sub tab if the new stock would be hidden in this one.
+        if stockMarket != nil { stockMarket = StockMarket(symbol: symbol) }
         Task { await refreshQuotes() }
     }
 

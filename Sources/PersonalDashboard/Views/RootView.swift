@@ -131,7 +131,7 @@ private struct MarketStatus: View {
         if let error = model.marketError {
             Notice(text: error).lineLimit(1)
         } else if let updated = model.quotesUpdated {
-            MarketPill(open: model.anyMarketOpen)
+            MarketPill(open: model.anyMarketOpen, title: model.marketStatus)
                 .overlay(WindowDragArea())
                 .help("Prices updated \(updated.formatted(date: .omitted, time: .shortened))")
         }
@@ -140,6 +140,7 @@ private struct MarketStatus: View {
 
 struct MarketPill: View {
     let open: Bool
+    let title: String
 
     var body: some View {
         let light = open ? Theme.openLight : Theme.closedLight
@@ -148,7 +149,7 @@ struct MarketPill: View {
                 .fill(light)
                 .frame(width: 8, height: 8)
                 .background { Circle().fill(.white.opacity(0.35)).padding(-3) }
-            Text(open ? "Market open" : "Market closed")
+            Text(title)
         }
         .sans(13, .medium)
         .foregroundStyle(open ? Theme.openText : Theme.closedText)

@@ -5,7 +5,7 @@ import SwiftUI
 extension Quote {
     var shortTitle: String {
         let common = ["^IXIC": "Nasdaq", "^DJI": "Dow Jones", "^VIX": "VIX"]
-        return isIndex ? common[symbol] ?? name : symbol
+        return isIndex ? common[symbol] ?? name : symbol.hasSuffix(".AX") ? String(symbol.dropLast(3)) : symbol
     }
 
     /// "Apple" rather than "Apple Inc."
@@ -19,6 +19,8 @@ extension Quote {
         guard !isIndex, let currency, currency.count == 3, currency == currency.uppercased() else {
             return value.formatted(.number.precision(.fractionLength(digits)))
         }
+        // A plain $ would look like US dollars next to Wall St prices.
+        if currency == "AUD" { return "A$" + value.formatted(.number.precision(.fractionLength(digits))) }
         return value.formatted(.currency(code: currency).presentation(.narrow).precision(.fractionLength(digits)))
     }
 }

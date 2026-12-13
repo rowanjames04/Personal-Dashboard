@@ -17,4 +17,10 @@ import Testing
         #expect(!day.isMarketOpen(at: Date(timeIntervalSince1970: 23400)))
         #expect(try YahooProvider.decodeQuote(Data(json.utf8), range: .year).baseline == 90)
     }
+
+    @Test(arguments: [("NVDA", StockMarket.wallStreet), ("BRK-B", .wallStreet), ("WBC.AX", .asx),
+                      ("WBC.NZ", nil), ("^GSPC", nil), ("AUDUSD=X", nil), ("BTC-USD", nil)])
+    func sortsSymbolsByMarket(symbol: String, market: StockMarket?) {
+        #expect(StockMarket(symbol: symbol) == market)
+    }
 }

@@ -7,8 +7,9 @@ struct StocksView: View {
     @FocusState private var listFocused: Bool
 
     var body: some View {
+        @Bindable var model = model
         HStack(alignment: .top, spacing: 0) {
-            VStack(spacing: 8) {
+            VStack(spacing: 10) {
                 HStack {
                     Text("Watchlist").sans(18, .medium).foregroundStyle(Theme.ink)
                     Spacer()
@@ -17,12 +18,19 @@ struct StocksView: View {
                         .popover(isPresented: $adding, arrowEdge: .bottom) { AddTicker() }
                 }
                 .padding([.horizontal, .top], 18)
-                list
+                PillPicker(options: [nil] + StockMarket.allCases.map(Optional.some), selection: $model.stockMarket) { $0?.rawValue ?? "All" }
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding(.horizontal, 18)
+                if model.visibleWatchlist.isEmpty {
+                    EmptyMessage(title: "No stocks here yet", detail: "Use Add ticker to start this list.")
+                } else {
+                    list
+                }
             }
             .frame(width: 350)
             .background(Theme.panel, in: .rect(cornerRadius: 16))
             .padding([.leading, .vertical], 20)
-            if let symbol = model.shownSymbol {
+            if let symbol = model.visibleSymbol {
                 StockDetail(symbol: symbol).id(symbol)
             } else {
                 EmptyMessage(title: "Nothing selected", detail: "Pick a stock from your watchlist, or add a ticker.")
@@ -33,8 +41,8 @@ struct StocksView: View {
     private var list: some View {
         ScrollView {
             VStack(spacing: 2) {
-                ForEach(model.watchlist, id: \.self) { symbol in
-                    let selected = symbol == model.shownSymbol
+                ForEach(model.visibleWatchlist, id: \.self) { symbol in
+                    let selected = symbol == model.visibleSymbol
                     Button {
                         model.selectedSymbol = symbol
                         listFocused = true
@@ -52,11 +60,12 @@ struct StocksView: View {
         .focusEffectDisabled()
         .focused($listFocused)
         .onMoveCommand { direction in
-            guard let current = model.shownSymbol, let index = model.watchlist.firstIndex(of: current) else { return }
+            let symbols = model.visibleWatchlist
+            guard let current = model.visibleSymbol, let index = symbols.firstIndex(of: current) else { return }
             let next = direction == .up ? index - 1 : direction == .down ? index + 1 : index
-            if model.watchlist.indices.contains(next) { model.selectedSymbol = model.watchlist[next] }
+            if symbols.indices.contains(next) { model.selectedSymbol = symbols[next] }
         }
-        .onDeleteCommand { if let symbol = model.shownSymbol { model.remove(symbol) } }
+        .onDeleteCommand { if let symbol = model.visibleSymbol { model.remove(symbol) } }
     }
 }
 
@@ -175,7 +184,9 @@ private struct AddTicker: View {
                 try await Task.sleep(for: .milliseconds(250))
                 let found = try await model.market.search(query)
                 try Task.checkCancellation()
-                matches = found
+                // Stocks from the open sub tab's market come first.
+                let local = found.filter { model.stockMarket != nil && StockMarket(symbol: $0.symbol) == model.stockMarket }
+                matches = local + found.filter { match in !local.contains { $0.id == match.id } }
                 message = found.isEmpty ? "Nothing found for “\(query)”." : nil
             } catch {
                 if !Task.isCancelled { message = "Search failed. \(error.localizedDescription)" }

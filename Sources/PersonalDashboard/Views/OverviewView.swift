@@ -3,12 +3,15 @@ import SwiftUI
 
 struct OverviewView: View {
     @Environment(AppModel.self) private var model
+    /// As many rows as fit beside the chart.
+    private static let listed = 10
+    private var hidden: Int { max(model.watchlist.count - Self.listed, 0) }
 
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: 44) {
                 HStack(alignment: .top, spacing: 36) {
-                    if let symbol = model.shownSymbol { PricePanel(symbol: symbol, chartHeight: 396).id(symbol) }
+                    if let symbol = model.shownSymbol { PricePanel(symbol: symbol, chartHeight: hidden > 0 ? 424 : 396).id(symbol) }
                     if !model.watchlist.isEmpty { watchlist.frame(width: 350) }
                 }
                 if !model.articles.isEmpty { news }
@@ -22,9 +25,9 @@ struct OverviewView: View {
 
     private var watchlist: some View {
         VStack(alignment: .leading, spacing: 8) {
-            SectionTitle(title: "Watchlist") { model.page = .stocks }.padding(.horizontal, 10)
+            SectionTitle(title: "Watchlist", action: openStocks).padding(.horizontal, 10)
             VStack(spacing: 0) {
-                ForEach(model.watchlist.prefix(12), id: \.self) { symbol in
+                ForEach(model.watchlist.prefix(Self.listed), id: \.self) { symbol in
                     let selected = symbol == model.shownSymbol
                     Button { model.selectedSymbol = symbol } label: {
                         QuoteRow(symbol: symbol, quote: model.quotes[symbol], selected: selected)
@@ -33,9 +36,19 @@ struct OverviewView: View {
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
+            if hidden > 0 {
+                Button("\(hidden) more", action: openStocks)
+                    .buttonStyle(.plain).sans(13, .medium).foregroundStyle(Theme.greenText)
+                    .padding(.horizontal, 10).padding(.bottom, 4)
+            }
         }
         .padding(.top, 6)
         .panel(12)
+    }
+
+    private func openStocks() {
+        model.stockMarket = nil
+        model.page = .stocks
     }
 
     private var news: some View {
