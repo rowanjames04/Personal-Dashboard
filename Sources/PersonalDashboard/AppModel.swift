@@ -25,6 +25,7 @@ final class AppModel {
     var shownSymbol: String? { selectedSymbol ?? watchlist.first }
     /// The sub tab open on Stocks. Nil shows every market.
     var stockMarket: StockMarket?
+    var watchlistSort: WatchlistSort { didSet { defaults.set(watchlistSort.rawValue, forKey: "watchlistSort") } }
 
     // Markets. To change price source, swap the provider here.
     let market: any MarketDataProvider = YahooProvider()
@@ -61,6 +62,7 @@ final class AppModel {
         watchlist = defaults.stringArray(forKey: "watchlist") ?? Self.defaultWatchlist
         disabledSources = Set(defaults.stringArray(forKey: "disabledSources") ?? [])
         readArticles = defaults.stringArray(forKey: "readArticles") ?? []
+        watchlistSort = defaults.string(forKey: "watchlistSort").flatMap(WatchlistSort.init) ?? .added
         refreshSeconds = defaults.object(forKey: "refreshSeconds") as? Int ?? 15
         let info = Bundle.main.infoDictionary ?? [:]
         let commit = info["DashboardCommit"] as? String ?? ""
@@ -110,14 +112,20 @@ final class AppModel {
         return "Market open"
     }
 
-    /// The watchlist under the open sub tab.
-    var visibleWatchlist: [String] {
+    /// The watchlist under the open sub tab, in the order it was added.
+    private var marketWatchlist: [String] {
         watchlist.filter { stockMarket == nil || StockMarket(symbol: $0) == stockMarket }
     }
 
-    /// The chosen stock, or the first in the sub tab when the chosen one isn't there.
+    /// The watchlist under the open sub tab, sorted.
+    var visibleWatchlist: [String] {
+        watchlistSort.sorted(marketWatchlist, changes: quotes.mapValues(\.changePercent))
+    }
+
+    /// The chosen stock, or the first in the sub tab when the chosen one isn't there. Ignores the
+    /// sorting, so the chart doesn't switch stocks when new prices change the order.
     var visibleSymbol: String? {
-        let visible = visibleWatchlist
+        let visible = marketWatchlist
         return shownSymbol.flatMap { visible.contains($0) ? $0 : nil } ?? visible.first
     }
 

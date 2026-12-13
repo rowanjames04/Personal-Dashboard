@@ -18,9 +18,12 @@ struct StocksView: View {
                         .popover(isPresented: $adding, arrowEdge: .bottom) { AddTicker() }
                 }
                 .padding([.horizontal, .top], 18)
-                PillPicker(options: [nil] + StockMarket.allCases.map(Optional.some), selection: $model.stockMarket) { $0?.rawValue ?? "All" }
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .padding(.horizontal, 18)
+                HStack(spacing: 0) {
+                    PillPicker(options: [nil] + StockMarket.allCases.map(Optional.some), selection: $model.stockMarket) { $0?.rawValue ?? "All" }
+                    Spacer(minLength: 8)
+                    SortMenu(sort: $model.watchlistSort)
+                }
+                .padding(.horizontal, 18)
                 if model.visibleWatchlist.isEmpty {
                     EmptyMessage(title: "No stocks here yet", detail: "Use Add ticker to start this list.")
                 } else {
@@ -66,6 +69,41 @@ struct StocksView: View {
             if symbols.indices.contains(next) { model.selectedSymbol = symbols[next] }
         }
         .onDeleteCommand { if let symbol = model.visibleSymbol { model.remove(symbol) } }
+    }
+}
+
+private struct SortMenu: View {
+    @Binding var sort: WatchlistSort
+
+    var body: some View {
+        Menu {
+            Picker("Sort by", selection: $sort) {
+                ForEach(WatchlistSort.allCases) { Text(title($0)).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.up.arrow.down").font(.system(size: 10, weight: .semibold))
+                Text(title(sort)).sans(12, .medium)
+            }
+            .foregroundStyle(Theme.ink)
+            .frame(height: 28)
+            .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help("Biggest move compares each price with its previous close")
+        .accessibilityLabel("Sort by \(title(sort))")
+    }
+
+    private func title(_ sort: WatchlistSort) -> String {
+        switch sort {
+        case .added: "Date added"
+        case .alphabetical: "A to Z"
+        case .movement: "Biggest move"
+        }
     }
 }
 

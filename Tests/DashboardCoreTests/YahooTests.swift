@@ -23,4 +23,12 @@ import Testing
     func sortsSymbolsByMarket(symbol: String, market: StockMarket?) {
         #expect(StockMarket(symbol: symbol) == market)
     }
+
+    @Test func sortsWatchlist() {
+        let symbols = ["NVDA", "WBC.AX", "NEW", "AMC", "HAS"]
+        let changes = ["NVDA": 1.5, "WBC.AX": -3.2, "AMC": 1.5, "HAS": 0]
+        #expect(WatchlistSort.added.sorted(symbols, changes: changes) == symbols)
+        #expect(WatchlistSort.alphabetical.sorted(symbols, changes: changes) == ["AMC", "HAS", "NEW", "NVDA", "WBC.AX"])
+        #expect(WatchlistSort.movement.sorted(symbols, changes: changes) == ["WBC.AX", "AMC", "NVDA", "HAS", "NEW"])
+    }
 }
