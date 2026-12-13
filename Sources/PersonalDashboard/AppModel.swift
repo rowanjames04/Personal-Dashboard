@@ -52,6 +52,9 @@ final class AppModel {
     private(set) var lastUpdateCheck: Date?
     var showingUpdate = false
     let builtCommit: String?
+    let currentVersion: String?
+    /// The version on GitHub. Nil until a check succeeds.
+    private(set) var latestVersion: String?
     private let updater: Updater
 
     private let defaults = UserDefaults.standard
@@ -67,6 +70,7 @@ final class AppModel {
         let info = Bundle.main.infoDictionary ?? [:]
         let commit = info["DashboardCommit"] as? String ?? ""
         builtCommit = commit.isEmpty ? nil : commit
+        currentVersion = info["CFBundleShortVersionString"] as? String
         updater = Updater(
             remote: info["DashboardRepoURL"] as? String ?? "https://github.com/rowanjames04/Personal-Dashboard.git",
             builtCommit: builtCommit,
@@ -215,8 +219,14 @@ final class AppModel {
         guard updateState != .checking, updateState != .installing else { return }
         updateState = .checking
         Task {
-            do { updateState = .checked(try await updater.check()) }
-            catch { updateState = .failed(error.localizedDescription) }
+            do {
+                let status = try await updater.check()
+                latestVersion = await updater.latestVersion()
+                updateState = .checked(status)
+            } catch {
+                latestVersion = nil
+                updateState = .failed(error.localizedDescription)
+            }
             lastUpdateCheck = .now
         }
     }

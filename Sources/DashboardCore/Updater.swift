@@ -46,6 +46,12 @@ public struct Updater: Sendable {
         return head == builtCommit ? .upToDate : .available(try await log("\(builtCommit)..origin/main", limit: 50))
     }
 
+    /// The version number on GitHub, as of the last `check()`.
+    public func latestVersion() async -> String? {
+        guard let version = try? await git("show", "origin/main:VERSION"), !version.isEmpty else { return nil }
+        return version
+    }
+
     /// Builds the latest main and returns the new bundle, which isn't installed yet.
     public func build() async throws -> URL {
         try await sync()

@@ -32,10 +32,12 @@ import Testing
 
         let first = try sh("\(commit) one; git -C work push -q origin main; git -C work rev-parse HEAD")
         #expect(try await updater(first).check() == .upToDate)
+        #expect(await updater(first).latestVersion() == nil)
 
-        try sh("\(commit) two; git -C work push -q origin main")
+        try sh("echo 1.2.3 > work/VERSION; git -C work add VERSION; \(commit) two; git -C work push -q origin main")
         guard case .available(let commits) = try await updater(first).check() else { Issue.record("expected an update"); return }
         #expect(commits.map(\.subject) == ["two"])
+        #expect(await updater(first).latestVersion() == "1.2.3")
 
         let unpushed = try sh("\(commit) three; git -C work rev-parse HEAD")
         for local in [unpushed, nil] {

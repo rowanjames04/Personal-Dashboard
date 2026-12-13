@@ -13,6 +13,7 @@ struct UpdateView: View {
             HStack {
                 VStack(alignment: .leading, spacing: 3) {
                     Text("This build: \(model.builtCommit.map { String($0.prefix(7)) } ?? "local changes")")
+                    Text(versions)
                     if model.updateState != .checking, let checked = model.lastUpdateCheck {
                         Text("Checked at \(checked.formatted(date: .omitted, time: .standard))")
                     }
@@ -27,6 +28,12 @@ struct UpdateView: View {
         .frame(width: 520, height: 360)
         .background(Theme.paper)
         .interactiveDismissDisabled(model.updateState == .installing)
+    }
+
+    private var versions: String {
+        let current = "Current version: \(model.currentVersion ?? "unknown")"
+        guard model.updateState != .checking, let latest = model.latestVersion else { return current }
+        return "\(current), latest: \(latest)"
     }
 
     private var title: String {
