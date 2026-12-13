@@ -26,7 +26,7 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
 
 ## Things to know
 
-- **To add a news source**, add one line to `NewsSource.all`. Check that the feed works and is still being updated first.
+- **To add a news source**, add one line to `NewsSource.all`. Check that the feed works and is still being updated first. Give it a marker in `Theme.marker(for:)`.
 - **To change the price source**, write a `MarketDataProvider` and swap it in `AppModel`. Keep API keys out of the repo, which is public.
 - **Updates**: `build-app.sh` stores the current commit in the app's Info.plist. The app compares that with `origin/main` using its own clone in `~/Library/Application Support/com.rowanjames.personal-dashboard/source`, builds there, swaps the bundle and relaunches. It never touches this folder.
 - When installing, move in a bundle that already ends in `.app`. Renaming `X.app.new` to `X.app` makes Finder open it as a folder.

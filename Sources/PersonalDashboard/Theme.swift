@@ -33,6 +33,18 @@ enum Theme {
     static let closedLight = adaptive(0xF0104F, 0xFF9DB9)
     static let closedText = adaptive(0x560D26, 0xFFFFFF)
 
+    /// Letters and color for each news site's marker. A site missing here gets its first letter on grey.
+    static func marker(for sourceID: String) -> (letters: String, color: Color)? {
+        let markers: [String: (String, Int)] = [
+            "simonw": ("SW", 0x8C4A7F), "latent": ("LS", 0x1B7188), "openai": ("OA", 0x4A4A4A),
+            "huggingface": ("HF", 0x8F5F00), "github-ai": ("GH", 0x57606A), "techcrunch-ai": ("TC", 0x2F62C9),
+            "ars": ("AT", 0xB0440C), "register": ("R", 0x3D4A5C), "hn": ("Y", 0xB9520A), "verge": ("V", 0x6434E0),
+            "techcrunch": ("TC", 0x2F62C9), "cnbc": ("CN", 0x005594), "marketwatch": ("MW", 0x0B6E78),
+            "bleeping": ("BC", 0x3A4FA0), "krebs": ("K", 0x7A5C3E),
+        ]
+        return markers[sourceID].map { ($0.0, adaptive($0.1, $0.1)) }
+    }
+
     private static func adaptive(_ light: Int, _ dark: Int) -> Color {
         Color(nsColor: NSColor(name: nil) { appearance in
             let hex = appearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua ? dark : light

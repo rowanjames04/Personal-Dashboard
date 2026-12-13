@@ -181,6 +181,31 @@ private struct ArticleActions: ViewModifier {
     }
 }
 
+/// Colored letters and the site's name, for the top right of a story.
+struct SourceMarker: View {
+    let source: NewsSource
+    var onDark = false
+
+    var body: some View {
+        let marker = Theme.marker(for: source.id) ?? (String(source.name.prefix(1)), Theme.flatFill)
+        HStack(spacing: 5) {
+            Text(marker.letters)
+                .sans(9, .bold)
+                .foregroundStyle(.white)
+                .frame(width: 18, height: 18)
+                .background(marker.color, in: .rect(cornerRadius: 4))
+                .accessibilityHidden(true)
+            Text(source.name).sans(12, .medium).foregroundStyle(onDark ? .white : Theme.ink)
+        }
+        .lineLimit(1)
+        .padding(.leading, 4)
+        .padding(.trailing, 8)
+        .frame(height: 26)
+        .background(onDark ? Color.white.opacity(0.14) : Theme.panel, in: .rect(cornerRadius: 7))
+        .fixedSize()
+    }
+}
+
 struct ArticleRow: View {
     @Environment(AppModel.self) private var model
     let article: Article
@@ -188,22 +213,28 @@ struct ArticleRow: View {
     var showsImage = true
 
     var body: some View {
-        HStack(alignment: .top, spacing: 16) {
-            VStack(alignment: .leading, spacing: 5) {
-                Text(article.title)
-                    .sans(15, .medium)
-                    .foregroundStyle(model.isRead(article) ? Theme.muted : Theme.ink)
-                    .lineLimit(2)
-                    .fixedSize(horizontal: false, vertical: true)
-                if showsSummary, !article.summary.isEmpty {
-                    Text(article.summary).sans(13).foregroundStyle(Theme.muted).lineLimit(2).lineSpacing(2)
-                }
-                Text("\(article.source.name), \(article.date.ago)").sans(12).foregroundStyle(Theme.muted)
+        VStack(alignment: .leading, spacing: 8) {
+            HStack {
+                Text(article.date.ago).sans(12).foregroundStyle(Theme.muted)
+                Spacer()
+                SourceMarker(source: article.source)
             }
-            .multilineTextAlignment(.leading)
-            Spacer(minLength: 0)
-            if showsImage, let image = article.imageURL {
-                Thumbnail(url: image).frame(width: 88, height: 60).clipShape(.rect(cornerRadius: 8))
+            HStack(alignment: .top, spacing: 16) {
+                VStack(alignment: .leading, spacing: 5) {
+                    Text(article.title)
+                        .sans(15, .medium)
+                        .foregroundStyle(model.isRead(article) ? Theme.muted : Theme.ink)
+                        .lineLimit(2)
+                        .fixedSize(horizontal: false, vertical: true)
+                    if showsSummary, !article.summary.isEmpty {
+                        Text(article.summary).sans(13).foregroundStyle(Theme.muted).lineLimit(2).lineSpacing(2)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                Spacer(minLength: 0)
+                if showsImage, let image = article.imageURL {
+                    Thumbnail(url: image).frame(width: 88, height: 60).clipShape(.rect(cornerRadius: 8))
+                }
             }
         }
         .padding(.vertical, 14)
@@ -222,11 +253,12 @@ struct LeadStory: View {
             if !article.summary.isEmpty {
                 Text(article.summary).sans(14).foregroundStyle(.white.opacity(0.75)).lineLimit(2).lineSpacing(2)
             }
-            Text("\(article.source.name), \(article.date.ago)").sans(12).foregroundStyle(.white.opacity(0.75))
+            Text(article.date.ago).sans(12).foregroundStyle(.white.opacity(0.75))
         }
         .multilineTextAlignment(.leading)
         .padding(24)
         .frame(maxWidth: .infinity, minHeight: 230, alignment: .bottomLeading)
+        .overlay(alignment: .topTrailing) { SourceMarker(source: article.source, onDark: true).padding(16) }
         .background(NightPanel())
         .clipShape(.rect(cornerRadius: 16))
         .contentShape(.rect)
