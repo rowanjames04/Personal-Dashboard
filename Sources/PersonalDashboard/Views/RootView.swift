@@ -1,3 +1,4 @@
+import DashboardCore
 import SwiftUI
 
 struct RootView: View {
@@ -132,9 +133,15 @@ private struct MarketStatus: View {
         if let error = model.marketError {
             Notice(text: error).lineLimit(1)
         } else if let updated = model.quotesUpdated {
-            MarketPill(open: model.anyMarketOpen, title: model.marketStatus)
-                .overlay(WindowDragArea())
-                .help("Prices updated \(updated.formatted(date: .omitted, time: .shortened))")
+            HStack(spacing: 6) {
+                ForEach(StockMarket.allCases) { market in
+                    if let open = model.isOpen(market) {
+                        MarketPill(open: open, title: "\(market.rawValue) \(open ? "open" : "closed")")
+                    }
+                }
+            }
+            .overlay(WindowDragArea())
+            .help("Prices updated \(updated.formatted(date: .omitted, time: .shortened))")
         }
     }
 }

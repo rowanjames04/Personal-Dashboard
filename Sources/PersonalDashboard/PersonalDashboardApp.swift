@@ -9,7 +9,7 @@ struct PersonalDashboardApp: App {
         Window("Personal Dashboard", id: "main") {
             RootView()
                 .environment(model)
-                .frame(minWidth: 960, minHeight: 620)
+                .frame(minWidth: 1000, minHeight: 620) // Fits the tabs beside both market pills.
                 .task { model.start() }
         }
         .windowStyle(.hiddenTitleBar)

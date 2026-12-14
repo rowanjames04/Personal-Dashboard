@@ -108,12 +108,10 @@ final class AppModel {
 
     var anyMarketOpen: Bool { quotes.values.contains { $0.isMarketOpen() } }
 
-    /// "Wall St open" or "ASX open". Their hours don't overlap.
-    var marketStatus: String {
-        guard anyMarketOpen else { return "Market closed" }
-        let open = Set(quotes.values.filter { $0.isMarketOpen() }.map { StockMarket(symbol: $0.symbol) })
-        if open.count == 1, let market = open.first ?? nil { return "\(market.rawValue) open" }
-        return "Market open"
+    /// Nil when the watchlist has no prices from that market, since the prices are what say if it's open.
+    func isOpen(_ market: StockMarket) -> Bool? {
+        let quotes = quotes.values.filter { StockMarket(symbol: $0.symbol) == market }
+        return quotes.isEmpty ? nil : quotes.contains { $0.isMarketOpen() }
     }
 
     /// The watchlist under the open sub tab, in the order it was added.
