@@ -89,7 +89,10 @@ private struct SortMenu: View {
                 Text(title(sort)).sans(12, .medium)
             }
             .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 9)
             .frame(height: 28)
+            .background(Theme.raised, in: .rect(cornerRadius: 8))
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
             .contentShape(.rect)
         }
         .menuStyle(.button)
