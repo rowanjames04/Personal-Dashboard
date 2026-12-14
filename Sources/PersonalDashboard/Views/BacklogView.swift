@@ -1,59 +1,33 @@
 import DashboardCore
 import SwiftUI
+import UniformTypeIdentifiers
+
+private extension BacklogItem.Kind {
+    var title: String { self == .game ? "Games" : "Books" }
+    var creator: String { self == .game ? "Publisher" : "Author" }
+    var symbol: String { self == .game ? "gamecontroller" : "book.closed" }
+    var sources: String { self == .game ? "Wikipedia and Steam" : "Open Library" }
+}
 
 struct BacklogView: View {
     @Environment(AppModel.self) private var model
-    @State private var kind: BacklogItem.Kind?
-    @State private var editing: UUID?
 
     var body: some View {
         let backlog = model.backlog
-        let shown = backlog.items.filter { kind == nil || $0.kind == kind }
-        let waiting = shown.filter { $0.finished == nil }
-        let finished = shown.filter { $0.finished != nil }.sorted { $0.finished! > $1.finished! }
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 Text("Backlog").serif(36).foregroundStyle(Theme.ink)
                 if let error = backlog.error { Notice(text: error) }
-                AddEntry(filter: kind).disabled(!backlog.canEdit)
-                PillPicker(options: [nil] + BacklogItem.Kind.allCases.map(Optional.some), selection: $kind) { option in
-                    let count = backlog.items.filter { $0.finished == nil && (option == nil || $0.kind == option) }.count
-                    return "\(option?.title ?? "All") \(count)"
-                }
-                if shown.isEmpty {
-                    EmptyMessage(title: "Nothing here yet", detail: "Add something you want to play, read or watch.")
-                } else {
-                    if waiting.isEmpty {
-                        Text("All done here.").sans(14).foregroundStyle(Theme.muted)
-                    } else {
-                        rows(waiting)
-                    }
-                    if !finished.isEmpty {
-                        VStack(alignment: .leading, spacing: 4) {
-                            SectionTitle(title: "Finished")
-                            rows(finished)
-                        }
-                    }
+                HStack(alignment: .top, spacing: 20) {
+                    Shelf(kind: .book)
+                    Shelf(kind: .game)
                 }
             }
             .padding(28)
-            .frame(maxWidth: 800)
+            .frame(maxWidth: 1200)
             .frame(maxWidth: .infinity)
         }
         .overlay(alignment: .bottom) { if let deleted = backlog.lastDeleted { undoBar(deleted.item) } }
-    }
-
-    private func rows(_ items: [BacklogItem]) -> some View {
-        VStack(spacing: 0) {
-            ForEach(items) { item in
-                if editing == item.id {
-                    EditEntry(item: item) { editing = nil }
-                } else {
-                    EntryRow(item: item) { editing = item.id }
-                }
-                if item != items.last { Rule() }
-            }
-        }
     }
 
     private func undoBar(_ item: BacklogItem) -> some View {
@@ -74,73 +48,278 @@ struct BacklogView: View {
     }
 }
 
-private struct AddEntry: View {
+/// All the books, or all the games.
+private struct Shelf: View {
     @Environment(AppModel.self) private var model
-    let filter: BacklogItem.Kind?
-    @State private var title = ""
-    @State private var note = ""
-    @State private var kind = BacklogItem.Kind.game
-    @FocusState private var titleFocused: Bool
-
-    private var cleanTitle: String { title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    let kind: BacklogItem.Kind
+    @State private var editing: UUID?
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                EntryField(prompt: "What do you want to get to?", text: $title).focused($titleFocused)
-                EntryField(prompt: "Note (optional)", text: $note).frame(maxWidth: 220)
-            }
-            .onSubmit(add)
-            HStack {
-                PillPicker(options: BacklogItem.Kind.allCases, selection: $kind) { $0.title }
+        let items = model.backlog.items.filter { $0.kind == kind }
+        let waiting = items.filter { $0.finished == nil }
+        let finished = items.filter { $0.finished != nil }.sorted { $0.finished! > $1.finished! }
+        VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .firstTextBaseline) {
+                Text(kind.title).serif(26).foregroundStyle(Theme.ink)
                 Spacer()
-                Button("Add", action: add).buttonStyle(PillButton(kind: .ink)).disabled(cleanTitle.isEmpty)
+                if !waiting.isEmpty { Text("\(waiting.count) to go").sans(13).foregroundStyle(Theme.muted) }
+            }
+            EntryForm(item: BacklogItem(title: "", kind: kind), isNew: true) { model.backlog.add($0, cover: $1) }
+                .disabled(!model.backlog.canEdit)
+            if items.isEmpty {
+                Text(kind == .game ? "No games yet. Add one you want to play." : "No books yet. Add one you want to read.")
+                    .sans(14)
+                    .foregroundStyle(Theme.muted)
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 24)
+            } else if waiting.isEmpty {
+                Text("All done here.").sans(14).foregroundStyle(Theme.muted)
+            } else {
+                rows(waiting)
+            }
+            if !finished.isEmpty {
+                VStack(alignment: .leading, spacing: 4) {
+                    Text("Finished").sans(13, .medium).foregroundStyle(Theme.muted)
+                    rows(finished)
+                }
             }
         }
-        .panel()
-        .onChange(of: filter, initial: true) { if let filter { kind = filter } }
+        .panel(20)
+        .frame(maxWidth: .infinity)
     }
 
-    private func add() {
-        guard !cleanTitle.isEmpty else { return }
-        model.backlog.add(title: cleanTitle, note: note.trimmingCharacters(in: .whitespacesAndNewlines), kind: kind)
-        title = ""
-        note = ""
+    private func rows(_ items: [BacklogItem]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(items) { item in
+                if editing == item.id {
+                    EntryForm(item: item, isNew: false, cancel: { editing = nil }) { item, cover in
+                        model.backlog.update(item, cover: cover)
+                        editing = nil
+                    }
+                    .padding(.vertical, 10)
+                } else {
+                    EntryRow(item: item) { editing = item.id }
+                }
+                if item != items.last { Rule() }
+            }
+        }
+    }
+}
+
+/// The box for adding or changing a game or book.
+private struct EntryForm: View {
+    @Environment(AppModel.self) private var model
+    @State var item: BacklogItem
+    let isNew: Bool
+    var cancel: () -> Void = {}
+    let save: (BacklogItem, Data?) -> Void
+
+    @State private var cover: Data?
+    /// A picture the user picked isn't replaced by Auto-fill.
+    @State private var coverIsOwn = false
+    @State private var matches: [MediaMatch] = []
+    @State private var chosen: String?
+    @State private var message: String?
+    @State private var work: Task<Void, Never>?
+    @State private var busy = false
+    @State private var choosingFile = false
+    @FocusState private var titleFocused: Bool
+
+    private var title: String { item.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+    private var creator: String { item.creator.trimmingCharacters(in: .whitespacesAndNewlines) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            HStack(alignment: .top, spacing: 14) {
+                coverButton
+                VStack(spacing: 10) {
+                    EntryField(prompt: "Name", text: $item.title).focused($titleFocused)
+                    EntryField(prompt: item.kind.creator, text: $item.creator)
+                    HStack(spacing: 8) {
+                        Button(action: search) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "wand.and.stars").font(.system(size: 12))
+                                Text(busy ? "Looking…" : "Auto-fill")
+                            }
+                        }
+                        .buttonStyle(PillButton(kind: .primary))
+                        .disabled(title.isEmpty || busy)
+                        .help("Find the \(item.kind.creator.lowercased()) and cover from the name")
+                        Spacer(minLength: 0)
+                        if !isNew { Button("Cancel", action: cancel).buttonStyle(PillButton()).keyboardShortcut(.cancelAction) }
+                        Button(isNew ? "Add" : "Save", action: submit)
+                            .buttonStyle(PillButton(kind: .ink))
+                            .disabled(title.isEmpty || busy)
+                    }
+                }
+                .onSubmit(submit)
+            }
+            if let message { Text(message).sans(13).foregroundStyle(Theme.muted) }
+            if !matches.isEmpty { choices }
+        }
+        .padding(14)
+        .background(Theme.paper, in: .rect(cornerRadius: 12))
+        .overlay { RoundedRectangle(cornerRadius: 12).strokeBorder(Theme.line) }
+        .fileImporter(isPresented: $choosingFile, allowedContentTypes: [.image]) { useFile($0) }
+        .task { if !isNew { titleFocused = true } }
+        .onDisappear { work?.cancel() }
+    }
+
+    private var coverButton: some View {
+        VStack(spacing: 6) {
+            Button { choosingFile = true } label: {
+                CoverImage(url: model.backlog.coverURL(item), data: cover, kind: item.kind, width: 84)
+                    .overlay(alignment: .bottom) {
+                        if cover == nil, item.cover == nil {
+                            Text("Add cover").sans(11, .medium).foregroundStyle(Theme.muted).padding(.bottom, 12)
+                        }
+                    }
+            }
+            .buttonStyle(.plain)
+            .help("Choose a picture from your Mac")
+            .accessibilityLabel(cover == nil && item.cover == nil ? "Add a cover" : "Change the cover")
+            if cover != nil || item.cover != nil {
+                Button("Remove") {
+                    cover = nil
+                    item.cover = nil
+                    coverIsOwn = false
+                }
+                .buttonStyle(.plain)
+                .sans(12)
+                .foregroundStyle(Theme.muted)
+                .accessibilityLabel("Remove the cover")
+            }
+        }
+        .disabled(busy)
+    }
+
+    private var choices: some View {
+        VStack(alignment: .leading, spacing: 8) {
+            ScrollView(.horizontal) {
+                HStack(alignment: .top, spacing: 8) {
+                    ForEach(matches) { match in
+                        Button { work = Task { await fill(match) } } label: { MatchCard(match: match, kind: item.kind, chosen: match.id == chosen) }
+                            .buttonStyle(.plain)
+                            .accessibilityAddTraits(match.id == chosen ? .isSelected : [])
+                    }
+                }
+                .padding(.bottom, 8)
+            }
+            Text("From \(item.kind.sources)").sans(11).foregroundStyle(Theme.muted)
+        }
+        .disabled(busy)
+    }
+
+    private func search() {
+        guard !title.isEmpty else { return }
+        work?.cancel()
+        work = Task {
+            busy = true
+            defer { busy = false }
+            matches = []
+            chosen = nil
+            message = nil
+            do {
+                let result = try await model.backlog.lookup.search(item.kind, title: title, creator: creator)
+                try Task.checkCancellation()
+                matches = result.matches
+                if let best = result.best {
+                    await fill(best)
+                    if message == nil, matches.count > 1 { message = "Filled in. If that’s the wrong one, pick another." }
+                } else {
+                    message = matches.isEmpty ? "Nothing found for “\(title)”. You can still fill it in yourself." : "Which one is it?"
+                }
+            } catch {
+                if !Task.isCancelled { message = "Couldn’t look that up. \(error.localizedDescription)" }
+            }
+        }
+    }
+
+    private func fill(_ match: MediaMatch) async {
+        busy = true
+        defer { busy = false }
+        item.title = match.title
+        item.creator = match.creator
+        chosen = match.id
+        message = nil
+        guard !coverIsOwn else { return }
+        // The last match's cover would be wrong for this one.
+        cover = nil
+        item.cover = nil
+        guard let url = match.coverURL else { message = "No cover found for this one. Click the cover to add your own."; return }
+        do {
+            let data = try await model.backlog.lookup.cover(at: url)
+            guard !Task.isCancelled else { return }
+            guard let picture = BacklogStore.shrink(data) else { throw BacklogStore.NotAnImage() }
+            cover = picture
+        } catch {
+            if !Task.isCancelled { message = "The cover didn’t load. Try again, or click the cover to add your own." }
+        }
+    }
+
+    private func useFile(_ result: Result<URL, Error>) {
+        do {
+            let file = try result.get()
+            let scoped = file.startAccessingSecurityScopedResource()
+            defer { if scoped { file.stopAccessingSecurityScopedResource() } }
+            guard let picture = BacklogStore.shrink(try Data(contentsOf: file)) else { throw BacklogStore.NotAnImage() }
+            cover = picture
+            coverIsOwn = true
+            message = nil
+        } catch {
+            message = error.localizedDescription
+        }
+    }
+
+    private func submit() {
+        guard !title.isEmpty, !busy else { return }
+        var item = item
+        item.title = title
+        item.creator = creator
+        save(item, cover)
+        guard isNew else { return }
+        self.item = BacklogItem(title: "", kind: item.kind)
+        cover = nil
+        coverIsOwn = false
+        matches = []
+        chosen = nil
+        message = nil
         titleFocused = true
     }
 }
 
-private struct EditEntry: View {
-    @Environment(AppModel.self) private var model
-    @State var item: BacklogItem
-    let close: () -> Void
-
-    private var cleanTitle: String { item.title.trimmingCharacters(in: .whitespacesAndNewlines) }
+private struct MatchCard: View {
+    let match: MediaMatch
+    let kind: BacklogItem.Kind
+    let chosen: Bool
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(spacing: 10) {
-                EntryField(prompt: "Title", text: $item.title)
-                EntryField(prompt: "Note (optional)", text: $item.note).frame(maxWidth: 220)
+        VStack(alignment: .leading, spacing: 4) {
+            CoverFrame(kind: kind, width: 96) {
+                if let url = match.thumbnailURL {
+                    AsyncImage(url: url) { $0.resizable().scaledToFill() } placeholder: { Color.clear }
+                }
             }
-            .onSubmit(save)
-            HStack {
-                PillPicker(options: BacklogItem.Kind.allCases, selection: $item.kind) { $0.title }
-                Spacer()
-                Button("Cancel", action: close).buttonStyle(PillButton()).keyboardShortcut(.cancelAction)
-                Button("Save", action: save).buttonStyle(PillButton(kind: .ink)).disabled(cleanTitle.isEmpty)
+            .overlay { if chosen { RoundedRectangle(cornerRadius: 6).strokeBorder(Theme.green, lineWidth: 3) } }
+            .overlay(alignment: .topTrailing) {
+                if chosen {
+                    Image(systemName: "checkmark.circle.fill")
+                        .font(.system(size: 18))
+                        .foregroundStyle(.white, Theme.greenFill)
+                        .padding(6)
+                }
             }
+            Text(match.title).sans(12, .medium).foregroundStyle(Theme.ink).lineLimit(4)
+            Text([match.year.map(String.init), match.creator.isEmpty ? nil : match.creator].compactMap(\.self).joined(separator: ", "))
+                .sans(11)
+                .foregroundStyle(Theme.muted)
+                .lineLimit(2)
         }
-        .panel()
-        .padding(.vertical, 10)
-    }
-
-    private func save() {
-        guard !cleanTitle.isEmpty else { return }
-        item.title = cleanTitle
-        item.note = item.note.trimmingCharacters(in: .whitespacesAndNewlines)
-        model.backlog.update(item)
-        close()
+        .fixedSize(horizontal: false, vertical: true)
+        .multilineTextAlignment(.leading)
+        .frame(width: 96, alignment: .leading)
+        .contentShape(.rect)
+        .help(match.title)
     }
 }
 
@@ -151,7 +330,7 @@ private struct EntryRow: View {
 
     var body: some View {
         let done = item.finished != nil
-        HStack(spacing: 14) {
+        HStack(spacing: 12) {
             Button { model.backlog.toggleFinished(item) } label: {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20))
@@ -161,24 +340,22 @@ private struct EntryRow: View {
             }
             .help(done ? "Move back to the list" : "Mark as finished")
             .accessibilityLabel(done ? "Mark \(item.title) as not finished" : "Mark \(item.title) as finished")
+            CoverImage(url: model.backlog.coverURL(item), data: nil, kind: item.kind, width: 48).opacity(done ? 0.6 : 1)
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).sans(15, .medium).foregroundStyle(done ? Theme.muted : Theme.ink).strikethrough(done)
-                if !item.note.isEmpty { Text(item.note).sans(13).foregroundStyle(Theme.muted) }
+                if !item.creator.isEmpty { Text(item.creator).sans(13).foregroundStyle(Theme.muted) }
+                if !item.note.isEmpty { Text(item.note).sans(12).foregroundStyle(Theme.muted) }
             }
             .lineLimit(2)
-            Spacer(minLength: 8)
-            Text(item.kind.title)
-                .sans(12, .medium)
-                .foregroundStyle(Theme.ink)
-                .padding(.horizontal, 8)
-                .frame(height: 24)
-                .background(Theme.panel, in: .rect(cornerRadius: 7))
-            icon("pencil", "Edit \(item.title)", action: edit)
-            icon("trash", "Delete \(item.title)") { model.backlog.delete(item) }
+            Spacer(minLength: 4)
+            HStack(spacing: 0) {
+                icon("pencil", "Edit \(item.title)", action: edit)
+                icon("trash", "Delete \(item.title)") { model.backlog.delete(item) }
+            }
         }
         .buttonStyle(.plain)
         .disabled(!model.backlog.canEdit)
-        .padding(.vertical, 12)
+        .padding(.vertical, 10)
         .contextMenu {
             Button("Edit", action: edit)
             Button("Delete", role: .destructive) { model.backlog.delete(item) }
@@ -194,18 +371,57 @@ private struct EntryRow: View {
     }
 }
 
+/// A cover from a file or from data not saved yet, or a placeholder.
+private struct CoverImage: View {
+    let url: URL?
+    let data: Data?
+    let kind: BacklogItem.Kind
+    let width: CGFloat
+    @State private var picture: NSImage?
+
+    var body: some View {
+        CoverFrame(kind: kind, width: width) {
+            if let picture { Image(nsImage: picture).resizable().scaledToFill() }
+        }
+        .onChange(of: url, initial: true, load)
+        .onChange(of: data, load)
+    }
+
+    private func load() { picture = data.flatMap(NSImage.init(data:)) ?? url.flatMap(NSImage.init(contentsOf:)) }
+}
+
+private struct CoverFrame<Content: View>: View {
+    let kind: BacklogItem.Kind
+    let width: CGFloat
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        RoundedRectangle(cornerRadius: 6)
+            .fill(Theme.strip)
+            .overlay { Image(systemName: kind.symbol).font(.system(size: width * 0.28)).foregroundStyle(Theme.muted) }
+            .overlay { content }
+            .frame(width: width, height: width * 1.4)
+            .clipShape(.rect(cornerRadius: 6))
+            .contentShape(.rect)
+    }
+}
+
 private struct EntryField: View {
     let prompt: String
     @Binding var text: String
 
     var body: some View {
-        TextField("", text: $text, prompt: Text(prompt).foregroundStyle(Theme.muted))
+        TextField("", text: $text)
             .textFieldStyle(.plain)
-            .sans(14)
             .foregroundStyle(Theme.ink)
+            // The field's own prompt ignores its color and looks like typed text.
+            .background(alignment: .leading) {
+                if text.isEmpty { Text(prompt).foregroundStyle(Theme.muted).accessibilityHidden(true) }
+            }
+            .sans(14)
             .accessibilityLabel(prompt)
             .padding(.horizontal, 12)
-            .frame(height: 38)
+            .frame(height: 36)
             .background(Theme.raised, in: .rect(cornerRadius: 8))
             .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
     }

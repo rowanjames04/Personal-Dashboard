@@ -10,6 +10,7 @@ final class Backlog {
     private(set) var lastDeleted: (item: BacklogItem, index: Int)?
     /// Off when the saved file exists but couldn't be opened, so saving can't replace it.
     private(set) var canEdit = true
+    let lookup = MediaLookup()
     private let store: BacklogStore
 
     init(file: URL = Backlog.defaultFile) {
@@ -29,15 +30,32 @@ final class Backlog {
             .appending(path: "backlog.json")
     }
 
-    func add(title: String, note: String, kind: BacklogItem.Kind) {
-        items.insert(BacklogItem(title: title, note: note, kind: kind), at: 0)
-        save()
+    func coverURL(_ item: BacklogItem) -> URL? { item.cover.map(store.coverURL) }
+
+    /// `cover` is a new picture for the entry, if there is one.
+    func add(_ item: BacklogItem, cover: Data? = nil) {
+        items.insert(item, at: 0)
+        save(withCover: cover, for: item.id)
     }
 
-    func update(_ item: BacklogItem) {
+    func update(_ item: BacklogItem, cover: Data? = nil) {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        let old = items[index].cover
         items[index] = item
+        save(withCover: cover, for: item.id)
+        // Only once the entry that used it is safely saved without it.
+        if let old, error == nil, items.first(where: { $0.id == item.id })?.cover != old { store.removeCover(old) }
+    }
+
+    private func save(withCover cover: Data?, for id: UUID) {
+        var problem: String?
+        if let cover, canEdit, let index = items.firstIndex(where: { $0.id == id }) {
+            do { items[index].cover = try store.saveCover(cover) } catch {
+                problem = "The cover wasn’t saved. \(error.localizedDescription)"
+            }
+        }
         save()
+        if let problem, error == nil { error = problem }
     }
 
     func toggleFinished(_ item: BacklogItem) {
@@ -48,6 +66,7 @@ final class Backlog {
 
     func delete(_ item: BacklogItem) {
         guard let index = items.firstIndex(where: { $0.id == item.id }) else { return }
+        forgetDeleted()
         lastDeleted = (items.remove(at: index), index)
         save()
     }
@@ -59,7 +78,10 @@ final class Backlog {
         save()
     }
 
-    func forgetDeleted() { lastDeleted = nil }
+    func forgetDeleted() {
+        if let cover = lastDeleted?.item.cover, error == nil { store.removeCover(cover) }
+        lastDeleted = nil
+    }
 
     private func save() {
         guard canEdit else { return }
