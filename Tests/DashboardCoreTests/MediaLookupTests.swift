@@ -1,0 +1,67 @@
+import Foundation
+import Testing
+@testable import DashboardCore
+
+@Suite struct MediaLookupTests {
+    private func publisher(_ value: String) -> String? {
+        Infobox("{{Short description|x}}\n{{Infobox video game\n| title = A\n| publisher = \(value)\n| released = 2016\n}}\nText")?.publisher
+    }
+
+    @Test func readsPublishers() {
+        #expect(publisher("[[Activision]]") == "Activision")
+        #expect(publisher("[[Atari, Inc. (1993–present)|Atari]]<br />[[Beamdog]]<br />[[Skybound Entertainment|Skybound Games]] (consoles)") == "Atari, Beamdog")
+        #expect(publisher("{{vgrelease|JP|[[The Pokémon Company]]|WW|[[Nintendo]]}}") == "Nintendo")
+        #expect(publisher("{{Unbulleted list|[[Black Isle Studios]]|[[Interplay Entertainment]]|[[Japan|JP]]: [[Sega]]}}") == "Black Isle Studios, Interplay Entertainment")
+        #expect(publisher("{{Collapsible list|title={{nobold|[[Capcom]]}}|'''Windows'''{{Video game release|JP|Capcom|NA/PAL|[[Ubisoft]]}}}}") == "Capcom")
+        #expect(publisher("id Software{{efn|Ports by [[Activision]]}}") == "id Software")
+        #expect(publisher("{{Unbulleted list\n|  | Mojang Studios{{efn|On [[PS3]], Sony.<ref name=\"a\">{{Cite web |publisher=[[IGN]]}}</ref>}}\n}}") == "Mojang Studios")
+        #expect(publisher("[[505 Games]]<ref>{{cite web |publisher=[[IGN]]}}</ref><br />DiP Interactive<small> (DS)</small><ref name=\"x\"/>") == "505 Games")
+        #expect(publisher("Broderbund (''[[#Ports|see Ports]]'')") == "Broderbund")
+        #expect(Infobox("{{Infobox video game series\n| publisher = X\n}}") == nil)
+    }
+
+    private func wikipedia(_ titles: [String]) throws -> Data {
+        let box = "{{Infobox video game\n| publisher = P\n| image = A b.jpg\n}}"
+        let pages = titles.enumerated().map { index, title in
+            ["pageid": index + 1, "index": index + 1, "title": title, "description": "2016 video game",
+             "revisions": [["slots": ["main": ["content": box]]]]] as [String: Any]
+        }
+        return try JSONSerialization.data(withJSONObject: ["query": ["pages": pages]])
+    }
+
+    @Test func fillsGamesOnlyWhenSure() throws {
+        let clear = try MediaLookup.games(from: wikipedia(["Hades II", "Hades (video game)"]), title: "hades")
+        #expect(clear.best?.title == "Hades")
+        #expect(clear.best?.year == 2016)
+        #expect(clear.best?.coverURL?.absoluteString == "https://en.wikipedia.org/wiki/Special:FilePath/A%20b%2Ejpg?width=600")
+        #expect(clear.matches.map(\.title) == ["Hades", "Hades II"])
+        #expect(try MediaLookup.games(from: wikipedia(["Prey (2006 video game)", "Prey (2017 video game)"]), title: "Prey").best == nil)
+        // The other God of War wasn't in the results, but the year gives it away.
+        #expect(try MediaLookup.games(from: wikipedia(["God of War (2018 video game)"]), title: "God of War").best == nil)
+        #expect(try MediaLookup.games(from: wikipedia(["Halo 3"]), title: "Halo").best == nil)
+        #expect(try MediaLookup.games(from: Data(#"{"batchcomplete":true}"#.utf8), title: "x").matches.isEmpty)
+    }
+
+    @Test func fillsBooksOnlyWhenSure() throws {
+        func books(_ docs: String, _ title: String) throws -> LookupResult { try MediaLookup.books(from: Data("{\"docs\":[\(docs)]}".utf8), title: title) }
+        let code = #"{"key":"a","title":"Clean Code","author_name":["Elijah Lewis"],"edition_count":1},{"key":"b","title":"Clean Code","author_name":["Robert C. Martin"],"edition_count":13,"cover_i":7}"#
+        #expect(try books(code, "clean code").best?.creator == "Robert C. Martin")
+        let close = #"{"key":"a","title":"Tomorrow, and Tomorrow","author_name":["A"],"edition_count":17},{"key":"b","title":"Tomorrow and tomorrow","author_name":["B"],"edition_count":5}"#
+        #expect(try books(close, "Tomorrow and Tomorrow").best == nil)
+        #expect(try books(#"{"key":"a","title":"Summary of Dune"}"#, "Dune").matches.isEmpty)
+    }
+
+    @Test func readsSteam() {
+        let data = Data(#"{"5":{"success":true,"data":{"type":"game","name":"Tiny Game®","publishers":["Me"],"release_date":{"date":"Mar 24, 2025"}}}}"#.utf8)
+        let game = MediaLookup.steamGame(from: data, id: 5)
+        #expect(game?.title == "Tiny Game" && game?.creator == "Me" && game?.year == 2025)
+        #expect(MediaLookup.steamGame(from: Data(#"{"5":{"success":true,"data":{"type":"dlc","name":"Pack"}}}"#.utf8), id: 5) == nil)
+    }
+
+    @Test func comparesTitlesLoosely() {
+        #expect(MediaLookup.key("The Last of Us Part II") == MediaLookup.key("the last of us part 2"))
+        #expect(MediaLookup.key("Baldur’s Gate 3") == MediaLookup.key("baldurs gate III"))
+        #expect(MediaLookup.key("Call of Duty®: Infinite Warfare") == MediaLookup.key("Call Of Duty Infinite Warfare"))
+        #expect(MediaLookup.key("Pokémon Emerald") == MediaLookup.key("pokemon emerald"))
+    }
+}
