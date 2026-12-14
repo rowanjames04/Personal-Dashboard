@@ -10,14 +10,11 @@ struct StocksView: View {
         @Bindable var model = model
         HStack(alignment: .top, spacing: 0) {
             VStack(spacing: 10) {
-                HStack {
-                    Text("Watchlist").sans(18, .medium).foregroundStyle(Theme.ink)
-                    Spacer()
-                    Button("Add ticker") { adding = true }
-                        .buttonStyle(PillButton(kind: .ink))
-                        .popover(isPresented: $adding, arrowEdge: .bottom) { AddTicker() }
-                }
-                .padding([.horizontal, .top], 18)
+                Text("Watchlist")
+                    .sans(18, .medium)
+                    .foregroundStyle(Theme.ink)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .padding([.horizontal, .top], 18)
                 HStack(spacing: 0) {
                     PillPicker(options: [nil] + StockMarket.allCases.map(Optional.some), selection: $model.stockMarket) { $0?.rawValue ?? "All" }
                     Spacer(minLength: 8)
@@ -29,6 +26,10 @@ struct StocksView: View {
                 } else {
                     list
                 }
+                Button("Add ticker") { adding = true }
+                    .buttonStyle(PillButton(kind: .ink))
+                    .popover(isPresented: $adding, arrowEdge: .top) { AddTicker() }
+                    .padding(.bottom, 16)
             }
             .frame(width: 350)
             .background(Theme.panel, in: .rect(cornerRadius: 16))
