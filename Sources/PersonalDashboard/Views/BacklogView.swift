@@ -11,16 +11,22 @@ private extension BacklogItem.Kind {
 
 struct BacklogView: View {
     @Environment(AppModel.self) private var model
+    @State private var showingFinished = false
 
     var body: some View {
         let backlog = model.backlog
+        let finished = backlog.items.filter { $0.finished != nil && [.book, .game].contains($0.kind) }.count
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
-                Text("Backlog").serif(36).foregroundStyle(Theme.ink)
+                HStack(alignment: .firstTextBaseline) {
+                    Text("Backlog").serif(36).foregroundStyle(Theme.ink)
+                    Spacer()
+                    PillPicker(options: [false, true], selection: $showingFinished) { $0 ? "Finished \(finished)" : "Up next" }
+                }
                 if let error = backlog.error { Notice(text: error) }
                 HStack(alignment: .top, spacing: 20) {
-                    Shelf(kind: .book)
-                    Shelf(kind: .game)
+                    Shelf(kind: .book, finished: showingFinished)
+                    Shelf(kind: .game, finished: showingFinished)
                 }
             }
             .padding(28)
@@ -48,44 +54,51 @@ struct BacklogView: View {
     }
 }
 
-/// All the books, or all the games.
+/// All the books, or all the games: the ones still to do, or the finished ones, newest first.
 private struct Shelf: View {
     @Environment(AppModel.self) private var model
     let kind: BacklogItem.Kind
+    let finished: Bool
     @State private var editing: UUID?
 
     var body: some View {
         let items = model.backlog.items.filter { $0.kind == kind }
         let waiting = items.filter { $0.finished == nil }
-        let finished = items.filter { $0.finished != nil }.sorted { $0.finished! > $1.finished! }
+        let done = items.filter { $0.finished != nil }.sorted { $0.finished! > $1.finished! }
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
                 Text(kind.title).serif(26).foregroundStyle(Theme.ink)
                 Spacer()
-                if !waiting.isEmpty { Text("\(waiting.count) to go").sans(13).foregroundStyle(Theme.muted) }
+                let count = finished ? done.count : waiting.count
+                if count > 0 { Text(finished ? "\(count) finished" : "\(count) to go").sans(13).foregroundStyle(Theme.muted) }
             }
-            EntryForm(item: BacklogItem(title: "", kind: kind), isNew: true) { model.backlog.add($0, cover: $1) }
-                .disabled(!model.backlog.canEdit)
-            if items.isEmpty {
-                Text(kind == .game ? "No games yet. Add one you want to play." : "No books yet. Add one you want to read.")
-                    .sans(14)
-                    .foregroundStyle(Theme.muted)
-                    .frame(maxWidth: .infinity)
-                    .padding(.vertical, 24)
-            } else if waiting.isEmpty {
-                Text("All done here.").sans(14).foregroundStyle(Theme.muted)
+            if finished {
+                if done.isEmpty {
+                    empty(kind == .game ? "No finished games yet. Tick one off and it lands here." : "No finished books yet. Tick one off and it lands here.")
+                } else {
+                    rows(done)
+                }
             } else {
-                rows(waiting)
-            }
-            if !finished.isEmpty {
-                VStack(alignment: .leading, spacing: 4) {
-                    Text("Finished").sans(13, .medium).foregroundStyle(Theme.muted)
-                    rows(finished)
+                EntryForm(item: BacklogItem(title: "", kind: kind), isNew: true) { model.backlog.add($0, cover: $1) }
+                    .disabled(!model.backlog.canEdit)
+                if waiting.isEmpty {
+                    empty(items.isEmpty ? (kind == .game ? "No games yet. Add one you want to play." : "No books yet. Add one you want to read.") : "All done here.")
+                } else {
+                    rows(waiting)
                 }
             }
         }
         .panel(20)
         .frame(maxWidth: .infinity)
+    }
+
+    private func empty(_ text: String) -> some View {
+        Text(text)
+            .sans(14)
+            .foregroundStyle(Theme.muted)
+            .multilineTextAlignment(.center)
+            .frame(maxWidth: .infinity)
+            .padding(.vertical, 24)
     }
 
     private func rows(_ items: [BacklogItem]) -> some View {
@@ -327,23 +340,33 @@ private struct EntryRow: View {
     @Environment(AppModel.self) private var model
     let item: BacklogItem
     let edit: () -> Void
+    @State private var askingDate = false
 
     var body: some View {
         let done = item.finished != nil
         HStack(spacing: 12) {
-            Button { model.backlog.toggleFinished(item) } label: {
+            Button { if done { model.backlog.setFinished(item, on: nil) } else { askingDate = true } } label: {
                 Image(systemName: done ? "checkmark.circle.fill" : "circle")
                     .font(.system(size: 20))
                     .foregroundStyle(done ? Theme.green : Theme.muted)
                     .frame(width: 28, height: 28)
                     .contentShape(.rect)
             }
-            .help(done ? "Move back to the list" : "Mark as finished")
-            .accessibilityLabel(done ? "Mark \(item.title) as not finished" : "Mark \(item.title) as finished")
-            CoverImage(url: model.backlog.coverURL(item), data: nil, kind: item.kind, width: 48).opacity(done ? 0.6 : 1)
+            .help(done ? "Move back to Up next" : "Mark as finished")
+            .accessibilityLabel(done ? "Move \(item.title) back to Up next" : "Mark \(item.title) as finished")
+            .popover(isPresented: $askingDate, arrowEdge: .bottom) { FinishDate(item: item) { askingDate = false } }
+            CoverImage(url: model.backlog.coverURL(item), data: nil, kind: item.kind, width: 48)
             VStack(alignment: .leading, spacing: 3) {
-                Text(item.title).sans(15, .medium).foregroundStyle(done ? Theme.muted : Theme.ink).strikethrough(done)
+                Text(item.title).sans(15, .medium).foregroundStyle(Theme.ink)
                 if !item.creator.isEmpty { Text(item.creator).sans(13).foregroundStyle(Theme.muted) }
+                if let finished = item.finished {
+                    Button { askingDate = true } label: {
+                        Label("Finished \(finished.formatted(.dateTime.day().month(.abbreviated).year()))", systemImage: "checkmark")
+                            .sans(12, .medium)
+                            .foregroundStyle(Theme.greenText)
+                    }
+                    .help("Change the date")
+                }
                 if !item.note.isEmpty { Text(item.note).sans(12).foregroundStyle(Theme.muted) }
             }
             .lineLimit(2)
@@ -368,6 +391,45 @@ private struct EntryRow: View {
         }
         .help(label)
         .accessibilityLabel(label)
+    }
+}
+
+/// Asks when something was finished, then moves it to Finished. Also changes the date of a finished one.
+private struct FinishDate: View {
+    @Environment(AppModel.self) private var model
+    let item: BacklogItem
+    let close: () -> Void
+    @State private var date: Date
+
+    init(item: BacklogItem, close: @escaping () -> Void) {
+        self.item = item
+        self.close = close
+        _date = State(initialValue: item.finished ?? .now)
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text(item.finished == nil ? "When did you finish it?" : "Finished on").sans(15, .medium).foregroundStyle(Theme.ink)
+            Text(item.title).sans(13).foregroundStyle(Theme.muted).lineLimit(2)
+            DatePicker("Finished on", selection: $date, in: ...Date.now, displayedComponents: .date)
+                .datePickerStyle(.graphical)
+                .labelsHidden()
+                .tint(Theme.green)
+            HStack {
+                Button("Today") { date = .now }.buttonStyle(PillButton())
+                Spacer()
+                Button("Cancel", action: close).buttonStyle(PillButton()).keyboardShortcut(.cancelAction)
+                Button(item.finished == nil ? "Finished" : "Save") {
+                    model.backlog.setFinished(item, on: date)
+                    close()
+                }
+                .buttonStyle(PillButton(kind: .ink))
+                .keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(18)
+        .frame(width: 290)
+        .background(Theme.paper)
     }
 }
 

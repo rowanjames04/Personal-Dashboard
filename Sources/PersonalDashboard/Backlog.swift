@@ -58,9 +58,10 @@ final class Backlog {
         if let problem, error == nil { error = problem }
     }
 
-    func toggleFinished(_ item: BacklogItem) {
+    /// Pass nil to move it back to the list.
+    func setFinished(_ item: BacklogItem, on date: Date?) {
         var item = item
-        item.finished = item.finished == nil ? .now : nil
+        item.finished = date
         update(item)
     }
 
