@@ -13,6 +13,8 @@ import Testing
         #expect(publisher("{{vgrelease|JP|[[The Pokémon Company]]|WW|[[Nintendo]]}}") == "Nintendo")
         #expect(publisher("{{Unbulleted list|[[Black Isle Studios]]|[[Interplay Entertainment]]|[[Japan|JP]]: [[Sega]]}}") == "Black Isle Studios, Interplay Entertainment")
         #expect(publisher("{{Collapsible list|title={{nobold|[[Capcom]]}}|'''Windows'''{{Video game release|JP|Capcom|NA/PAL|[[Ubisoft]]}}}}") == "Capcom")
+        #expect(publisher("[[Bandai Namco Entertainment]]{{Video game release|JP|FromSoftware}}") == "Bandai Namco Entertainment")
+        #expect(publisher("{{Video game release|JP|FromSoftware}}") == "FromSoftware")
         #expect(publisher("id Software{{efn|Ports by [[Activision]]}}") == "id Software")
         #expect(publisher("{{Unbulleted list\n|  | Mojang Studios{{efn|On [[PS3]], Sony.<ref name=\"a\">{{Cite web |publisher=[[IGN]]}}</ref>}}\n}}") == "Mojang Studios")
         #expect(publisher("[[505 Games]]<ref>{{cite web |publisher=[[IGN]]}}</ref><br />DiP Interactive<small> (DS)</small><ref name=\"x\"/>") == "505 Games")

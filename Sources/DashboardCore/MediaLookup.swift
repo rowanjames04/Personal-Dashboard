@@ -317,7 +317,10 @@ struct Infobox {
             let names = Array(values)
             let pairs = stride(from: 0, to: names.count - 1, by: 2).map { (names[$0], names[$0 + 1]) }
             let pick = ["WW", "NA"].lazy.compactMap { region in pairs.first { $0.0.contains(region) } }.first ?? pairs.first
-            return (pick?.1 ?? "") + "\n"
+            guard let pick else { return "\n" }
+            // A name only given for one region, like Japan, is secondary to the others.
+            let everywhere = ["WW", "NA"].contains { pick.0.contains($0) }
+            return "\n" + pick.1 + (everywhere ? "" : " (\(pick.0))") + "\n"
         case "collapsible list":
             let title = parts.first { $0.hasPrefix("title") }?.split(separator: "=", maxSplits: 1).last?.trimmed ?? ""
             return title.isEmpty || title.lowercased().contains("publisher") ? values.joined(separator: "\n") : title
