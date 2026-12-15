@@ -130,3 +130,22 @@ public protocol MarketDataProvider: Sendable {
     func quote(for symbol: String, range: ChartRange) async throws -> Quote
     func search(_ text: String) async throws -> [SymbolMatch]
 }
+
+/// The shares the user owns of one stock. Kept in the app's preferences, never in the repo.
+public struct Holding: Codable, Equatable, Sendable {
+    public var shares: Double
+    /// What one share cost on average, in the stock's own currency.
+    public var averagePrice: Double
+
+    public init(shares: Double, averagePrice: Double) {
+        self.shares = shares
+        self.averagePrice = averagePrice
+    }
+
+    public var cost: Double { shares * averagePrice }
+    public func value(at price: Double) -> Double { shares * price }
+    /// Per share, against what was paid.
+    public func change(at price: Double) -> Double { price - averagePrice }
+    public func gain(at price: Double) -> Double { shares * change(at: price) }
+    public func percent(at price: Double) -> Double { averagePrice == 0 ? 0 : change(at: price) / averagePrice * 100 }
+}

@@ -102,6 +102,8 @@ struct QuoteRow: View {
     let quote: Quote?
     var selected = false
     var showsAmount = false
+    /// Puts the user's return where the company name goes.
+    var holding: Holding?
     @State private var hovering = false
 
     var body: some View {
@@ -109,8 +111,20 @@ struct QuoteRow: View {
             Badge(text: quote?.shortTitle ?? symbol)
             VStack(alignment: .leading, spacing: 2) {
                 Text(quote?.shortTitle ?? symbol).sans(14, .medium).foregroundStyle(Theme.ink)
-                Text(quote.map { $0.isIndex ? "Index" : $0.companyName } ?? "No price yet")
-                    .sans(12).foregroundStyle(Theme.muted)
+                if let holding, let quote {
+                    let percent = holding.percent(at: quote.price)
+                    HStack(spacing: 4) {
+                        Text("\(holding.shares.formatted(.number.precision(.fractionLength(0...2)))) owned")
+                            .foregroundStyle(Theme.muted)
+                        Text(percent.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always(includingZero: false))) + "%")
+                            .foregroundStyle(percent > 0 ? Theme.greenText : percent < 0 ? Theme.redText : Theme.muted)
+                    }
+                    .sans(12, .medium)
+                    .help("Your return since buying")
+                } else {
+                    Text(quote.map { $0.isIndex ? "Index" : $0.companyName } ?? "No price yet")
+                        .sans(12).foregroundStyle(Theme.muted)
+                }
             }
             .lineLimit(1)
             Spacer(minLength: 6)

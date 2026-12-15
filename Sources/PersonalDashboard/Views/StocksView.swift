@@ -52,7 +52,7 @@ struct StocksView: View {
                         listFocused = true
                     } label: {
                         QuoteRow(symbol: symbol, quote: model.quotes[symbol], selected: selected,
-                                 showsAmount: model.watchlistSort == .moveAmount)
+                                 showsAmount: model.watchlistSort == .moveAmount, holding: model.holdings[symbol])
                     }
                     .buttonStyle(.plain)
                     .accessibilityAddTraits(selected ? .isSelected : [])
@@ -120,6 +120,7 @@ private struct StockDetail: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 36) {
                 PricePanel(symbol: symbol, chartHeight: 300)
+                if let quote = model.quotes[symbol], !quote.isIndex { Position(symbol: symbol, quote: quote).id(symbol) }
                 if let quote = model.quotes[symbol] { stats(quote) }
             }
             .padding(28)
@@ -147,6 +148,147 @@ private struct StockDetail: View {
             Rule()
             Text("Last trade \(quote.asOf.formatted(date: .abbreviated, time: .shortened)), from \(model.market.name). Prices may be delayed.")
                 .sans(12).foregroundStyle(Theme.muted)
+        }
+    }
+}
+
+/// What the user owns of this stock and how it has done since they bought.
+private struct Position: View {
+    @Environment(AppModel.self) private var model
+    let symbol: String
+    let quote: Quote
+    @State private var editing = false
+    @State private var shares = ""
+    @State private var price = ""
+
+    var body: some View {
+        let holding = model.holdings[symbol]
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(alignment: .firstTextBaseline) {
+                Text("Your position").sans(18, .medium).foregroundStyle(Theme.ink)
+                Spacer()
+                if let holding, !editing {
+                    Button("Edit") { start(holding) }.buttonStyle(.plain).sans(13, .medium).foregroundStyle(Theme.greenText)
+                }
+            }
+            if let holding, !editing {
+                summary(holding)
+            } else {
+                form(existing: holding)
+            }
+        }
+        .panel(20)
+    }
+
+    private func summary(_ holding: Holding) -> some View {
+        let gain = holding.gain(at: quote.price)
+        return VStack(alignment: .leading, spacing: 18) {
+            HStack(alignment: .top, spacing: 0) {
+                figure("Value", quote.format(holding.value(at: quote.price)), big: true)
+                figure("Total return", signed(gain), detail: percent(holding.percent(at: quote.price)), change: gain, big: true)
+            }
+            Rule()
+            HStack(alignment: .top, spacing: 0) {
+                figure("Per share vs your price", signed(holding.change(at: quote.price)), change: holding.change(at: quote.price))
+                figure("Average buy price", quote.format(holding.averagePrice))
+                figure("Shares", holding.shares.formatted(.number.precision(.fractionLength(0...4))))
+                figure("Cost", quote.format(holding.cost))
+            }
+        }
+    }
+
+    private func figure(_ title: String, _ value: String, detail: String? = nil, change: Double? = nil, big: Bool = false) -> some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(title).sans(12).foregroundStyle(Theme.muted)
+            HStack(alignment: .firstTextBaseline, spacing: 6) {
+                if let change, change != 0 {
+                    Image(systemName: change > 0 ? "arrow.up.right" : "arrow.down.right")
+                        .font(.system(size: big ? 14 : 11, weight: .semibold))
+                        .accessibilityLabel(change > 0 ? "Up" : "Down")
+                }
+                if big { Text(value).serif(28) } else { Text(value).sans(15, .medium) }
+                if let detail { Text(detail).sans(14, .medium) }
+            }
+            .foregroundStyle(change.map { $0 > 0 ? Theme.greenText : $0 < 0 ? Theme.redText : Theme.ink } ?? Theme.ink)
+            .lineLimit(1)
+            .minimumScaleFactor(0.7)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    private func form(existing: Holding?) -> some View {
+        VStack(alignment: .leading, spacing: 12) {
+            if existing == nil {
+                Text("Add what you paid to see how \(quote.shortTitle) has done for you.").sans(13).foregroundStyle(Theme.muted)
+            }
+            HStack(spacing: 10) {
+                NumberField(title: "Average buy price", prompt: quote.format(quote.price), text: $price)
+                NumberField(title: "Shares", prompt: "0", text: $shares)
+            }
+            .onSubmit(save)
+            HStack {
+                if existing != nil {
+                    Button("Remove", role: .destructive) {
+                        model.setHolding(nil, for: symbol)
+                        editing = false
+                    }
+                    .buttonStyle(PillButton())
+                }
+                Spacer()
+                if existing != nil { Button("Cancel") { editing = false }.buttonStyle(PillButton()).keyboardShortcut(.cancelAction) }
+                Button("Save", action: save).buttonStyle(PillButton(kind: .ink)).disabled(parsed == nil)
+            }
+        }
+    }
+
+    private var parsed: Holding? {
+        guard let shares = Self.number(shares), let price = Self.number(price), shares > 0, price > 0 else { return nil }
+        return Holding(shares: shares, averagePrice: price)
+    }
+
+    /// Takes "1,234.5", "$12" or "A$12".
+    static func number(_ text: String) -> Double? {
+        Double(text.replacingOccurrences(of: #"[^0-9.]"#, with: "", options: .regularExpression))
+    }
+
+    private func start(_ holding: Holding) {
+        price = holding.averagePrice.formatted(.number.grouping(.never).precision(.fractionLength(0...4)))
+        shares = holding.shares.formatted(.number.grouping(.never).precision(.fractionLength(0...4)))
+        editing = true
+    }
+
+    private func save() {
+        guard let parsed else { return }
+        model.setHolding(parsed, for: symbol)
+        editing = false
+    }
+
+    private func signed(_ value: Double) -> String { (value > 0 ? "+" : value < 0 ? "-" : "") + quote.format(abs(value)) }
+    private func percent(_ value: Double) -> String {
+        "(" + value.formatted(.number.precision(.fractionLength(2)).sign(strategy: .always(includingZero: false))) + "%)"
+    }
+}
+
+private struct NumberField: View {
+    let title: String
+    let prompt: String
+    @Binding var text: String
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title).sans(12).foregroundStyle(Theme.muted)
+            TextField("", text: $text)
+                .textFieldStyle(.plain)
+                .foregroundStyle(Theme.ink)
+                .background(alignment: .leading) {
+                    if text.isEmpty { Text(prompt).foregroundStyle(Theme.muted).accessibilityHidden(true) }
+                }
+                .sans(14)
+                .accessibilityLabel(title)
+                .padding(.horizontal, 12)
+                .frame(height: 36)
+                .background(Theme.raised, in: .rect(cornerRadius: 8))
+                .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
         }
     }
 }

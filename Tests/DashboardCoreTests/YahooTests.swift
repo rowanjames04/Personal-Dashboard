@@ -56,3 +56,17 @@ import Testing
         #expect(StockMarket.asx.close(after: date("2026-12-15T01:00:00Z")) == date("2026-12-15T05:00:00Z"))
     }
 }
+
+@Suite struct HoldingTests {
+    @Test func worksOutGains() {
+        let holding = Holding(shares: 12.5, averagePrice: 40)
+        #expect(holding.cost == 500)
+        #expect(holding.value(at: 50) == 625)
+        #expect(holding.change(at: 50) == 10)
+        #expect(holding.gain(at: 50) == 125)
+        #expect(holding.percent(at: 50) == 25)
+        #expect(holding.gain(at: 30) == -125)
+        #expect(holding.percent(at: 30) == -25)
+        #expect(Holding(shares: 1, averagePrice: 0).percent(at: 5) == 0)
+    }
+}

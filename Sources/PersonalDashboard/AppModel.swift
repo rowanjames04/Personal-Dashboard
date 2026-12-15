@@ -33,6 +33,10 @@ final class AppModel {
     private(set) var quotes: [String: Quote] = [:]
     private(set) var marketError: String?
     private(set) var quotesUpdated: Date?
+    /// What the user owns, by symbol.
+    private(set) var holdings: [String: Holding] {
+        didSet { defaults.set(try? JSONEncoder().encode(holdings), forKey: "holdings") }
+    }
     var refreshSeconds: Int { didSet { defaults.set(refreshSeconds, forKey: "refreshSeconds") } }
 
     let backlog = Backlog()
@@ -63,6 +67,7 @@ final class AppModel {
 
     init() {
         watchlist = defaults.stringArray(forKey: "watchlist") ?? Self.defaultWatchlist
+        holdings = (defaults.data(forKey: "holdings")).flatMap { try? JSONDecoder().decode([String: Holding].self, from: $0) } ?? [:]
         disabledSources = Set(defaults.stringArray(forKey: "disabledSources") ?? [])
         readArticles = defaults.stringArray(forKey: "readArticles") ?? []
         watchlistSort = defaults.string(forKey: "watchlistSort").flatMap(WatchlistSort.init) ?? .alphabetical
@@ -166,6 +171,9 @@ final class AppModel {
         quotes[symbol] = nil
         if selectedSymbol == symbol { selectedSymbol = nil }
     }
+
+    /// Nil removes it.
+    func setHolding(_ holding: Holding?, for symbol: String) { holdings[symbol] = holding }
 
     func resetWatchlist() {
         watchlist = Self.defaultWatchlist
