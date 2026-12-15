@@ -30,10 +30,21 @@ struct NewsView: View {
                     let names = NewsSource.all.filter { model.failedSources.contains($0.id) }.map(\.name)
                     Notice(text: "Couldn’t load \(names.formatted()).").padding(.bottom, 12)
                 }
-                if let lead { LeadStory(article: lead).padding(.bottom, 10) }
-                ForEach(articles.filter { $0 != lead }) { article in
-                    ArticleRow(article: article, showsSummary: true)
-                    Rule()
+                if let lead { LeadStory(article: lead).padding(.bottom, 16) }
+                // The next two stories with pictures get a card each, so the page has a clear second tier.
+                let featured = search.isEmpty ? Array(articles.filter { $0 != lead && $0.imageURL != nil }.prefix(2)) : []
+                if featured.count == 2 {
+                    SectionTitle(title: "Top stories").padding(.bottom, 12)
+                    HStack(alignment: .top, spacing: 16) {
+                        ForEach(featured) { FeatureCard(article: $0) }
+                    }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .padding(.bottom, 28)
+                    SectionTitle(title: "More stories").padding(.bottom, 12)
+                }
+                let rest = articles.filter { $0 != lead && (featured.count < 2 || !featured.contains($0)) }
+                ForEach(rest) { article in
+                    ArticleRow(article: article, showsSummary: true, card: true).padding(.bottom, 10)
                 }
                 if articles.isEmpty {
                     if model.loadingNews {

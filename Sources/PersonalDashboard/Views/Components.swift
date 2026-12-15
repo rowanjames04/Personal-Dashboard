@@ -231,39 +231,99 @@ struct SourceMarker: View {
     }
 }
 
+/// One story. As a card, each story sits in its own box so it reads apart from the next.
 struct ArticleRow: View {
     @Environment(AppModel.self) private var model
     let article: Article
     var showsSummary = false
     var showsImage = true
+    var card = false
+    @State private var hovering = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
+        let read = model.isRead(article)
+        VStack(alignment: .leading, spacing: card ? 10 : 8) {
             HStack {
                 Text(article.date.ago).sans(12).foregroundStyle(Theme.muted)
                 Spacer()
                 SourceMarker(source: article.source)
             }
-            HStack(alignment: .top, spacing: 16) {
-                VStack(alignment: .leading, spacing: 5) {
+            HStack(alignment: .top, spacing: 18) {
+                VStack(alignment: .leading, spacing: 6) {
                     Text(article.title)
-                        .sans(15, .medium)
-                        .foregroundStyle(model.isRead(article) ? Theme.muted : Theme.ink)
-                        .lineLimit(2)
+                        .sans(card ? 17 : 15, card ? .semibold : .medium)
+                        .foregroundStyle(read ? Theme.muted : Theme.ink)
+                        .lineLimit(card ? 3 : 2)
                         .fixedSize(horizontal: false, vertical: true)
                     if showsSummary, !article.summary.isEmpty {
-                        Text(article.summary).sans(13).foregroundStyle(Theme.muted).lineLimit(2).lineSpacing(2)
+                        Text(article.summary).sans(14).foregroundStyle(Theme.muted).lineLimit(card ? 3 : 2).lineSpacing(3)
                     }
                 }
                 .multilineTextAlignment(.leading)
                 Spacer(minLength: 0)
                 if showsImage, let image = article.imageURL {
-                    Thumbnail(url: image).frame(width: 88, height: 60).clipShape(.rect(cornerRadius: 8))
+                    Thumbnail(url: image)
+                        .frame(width: card ? 132 : 88, height: card ? 88 : 60)
+                        .clipShape(.rect(cornerRadius: 8))
+                        .opacity(read ? 0.6 : 1)
                 }
             }
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, card ? 18 : 14)
+        .padding(.horizontal, card ? 20 : 10)
+        .background {
+            if card {
+                RoundedRectangle(cornerRadius: 14)
+                    .fill(hovering ? Theme.raised : Theme.panel)
+                    .shadow(color: .black.opacity(hovering ? 0.10 : 0), radius: 12, y: 4)
+                    .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(hovering ? Theme.line : .clear) }
+            } else if hovering {
+                RoundedRectangle(cornerRadius: 10).fill(Theme.ink.opacity(0.04))
+            }
+        }
+        .padding(.horizontal, card ? 0 : -10)
         .contentShape(.rect)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
+        .modifier(ArticleActions(article: article))
+    }
+}
+
+/// A story with a big picture, for the two top stories under the lead.
+struct FeatureCard: View {
+    @Environment(AppModel.self) private var model
+    let article: Article
+    @State private var hovering = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Theme.panel
+                .overlay { if let image = article.imageURL { Thumbnail(url: image) } }
+                .frame(height: 170)
+                .clipped()
+                .overlay(alignment: .topTrailing) { SourceMarker(source: article.source).padding(12) }
+            VStack(alignment: .leading, spacing: 8) {
+                Text(article.date.ago).sans(12).foregroundStyle(Theme.muted)
+                Text(article.title)
+                    .sans(18, .semibold)
+                    .foregroundStyle(model.isRead(article) ? Theme.muted : Theme.ink)
+                    .lineLimit(3)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !article.summary.isEmpty {
+                    Text(article.summary).sans(14).foregroundStyle(Theme.muted).lineLimit(3).lineSpacing(3)
+                }
+            }
+            .multilineTextAlignment(.leading)
+            .padding(18)
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .background(hovering ? Theme.raised : Theme.panel)
+        .clipShape(.rect(cornerRadius: 14))
+        .overlay { RoundedRectangle(cornerRadius: 14).strokeBorder(hovering ? Theme.line : .clear) }
+        .shadow(color: .black.opacity(hovering ? 0.10 : 0), radius: 12, y: 4)
+        .contentShape(.rect)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
         .modifier(ArticleActions(article: article))
     }
 }
