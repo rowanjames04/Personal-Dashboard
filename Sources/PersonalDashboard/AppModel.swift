@@ -7,6 +7,28 @@ enum Page: String, CaseIterable, Identifiable {
     var id: String { rawValue }
 }
 
+/// The blocks of the Overview, which the user can reorder and hide. The raw values are saved.
+enum OverviewSection: String, CaseIterable, Identifiable {
+    case stocks, news, books, games
+    var id: String { rawValue }
+    var title: String {
+        switch self {
+        case .stocks: "Stocks"
+        case .news: "News"
+        case .books: "Books"
+        case .games: "Games"
+        }
+    }
+    var detail: String {
+        switch self {
+        case .stocks: "Chart and watchlist"
+        case .news: "Lead story, latest and AI"
+        case .books: "Next books to read"
+        case .games: "Next games to play"
+        }
+    }
+}
+
 enum UpdateState: Equatable {
     case idle, checking, installing
     case checked(Updater.Status)
@@ -26,6 +48,12 @@ final class AppModel {
     /// The sub tab open on Stocks. Nil shows every market.
     var stockMarket: StockMarket?
     var watchlistSort: WatchlistSort { didSet { defaults.set(watchlistSort.rawValue, forKey: "watchlistSort") } }
+
+    /// Every section, in the user's order. Sections added in later versions go at the end.
+    private(set) var overviewOrder: [OverviewSection] { didSet { defaults.set(overviewOrder.map(\.rawValue), forKey: "overviewOrder") } }
+    private(set) var hiddenSections: Set<OverviewSection> {
+        didSet { defaults.set(hiddenSections.map(\.rawValue).sorted(), forKey: "overviewHidden") }
+    }
 
     // Markets. To change price source, swap the provider here.
     let market: any MarketDataProvider = YahooProvider()
@@ -67,6 +95,9 @@ final class AppModel {
 
     init() {
         watchlist = defaults.stringArray(forKey: "watchlist") ?? Self.defaultWatchlist
+        let saved = (defaults.stringArray(forKey: "overviewOrder") ?? []).compactMap(OverviewSection.init)
+        overviewOrder = saved + OverviewSection.allCases.filter { !saved.contains($0) }
+        hiddenSections = Set((defaults.stringArray(forKey: "overviewHidden") ?? []).compactMap(OverviewSection.init))
         holdings = (defaults.data(forKey: "holdings")).flatMap { try? JSONDecoder().decode([String: Holding].self, from: $0) } ?? [:]
         disabledSources = Set(defaults.stringArray(forKey: "disabledSources") ?? [])
         readArticles = defaults.stringArray(forKey: "readArticles") ?? []
@@ -108,6 +139,24 @@ final class AppModel {
     }
 
     private var isVisible: Bool { NSApp.occlusionState.contains(.visible) }
+
+    // MARK: Overview
+
+    /// Puts `section` where `target` is.
+    func move(_ section: OverviewSection, to target: OverviewSection) {
+        guard section != target, let from = overviewOrder.firstIndex(of: section),
+              let to = overviewOrder.firstIndex(of: target) else { return }
+        overviewOrder.move(fromOffsets: [from], toOffset: to > from ? to + 1 : to)
+    }
+
+    func move(_ section: OverviewSection, by step: Int) {
+        guard let from = overviewOrder.firstIndex(of: section), overviewOrder.indices.contains(from + step) else { return }
+        move(section, to: overviewOrder[from + step])
+    }
+
+    func setHidden(_ section: OverviewSection, _ hidden: Bool) {
+        if hidden { hiddenSections.insert(section) } else { hiddenSections.remove(section) }
+    }
 
     // MARK: Markets
 
