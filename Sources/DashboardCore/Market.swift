@@ -62,7 +62,7 @@ public enum StockMarket: String, CaseIterable, Identifiable, Sendable {
     private var opens: (hour: Int, minute: Int) { self == .asx ? (10, 0) : (9, 30) }
     private var closes: (hour: Int, minute: Int) { (16, 0) }
 
-    /// The next weekday opening after `date`. Public holidays aren't known, so on one this is a day early.
+    /// The next weekday opening after `date`. Public holidays aren't known, so this can be a holiday.
     public func nextOpen(after date: Date) -> Date {
         var calendar = Calendar(identifier: .gregorian)
         calendar.timeZone = timeZone

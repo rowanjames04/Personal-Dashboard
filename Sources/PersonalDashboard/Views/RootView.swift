@@ -176,7 +176,7 @@ private struct MarketTimes: View {
             Text(next.formatted(.dateTime.weekday(.wide).hour().minute()) + " your time")
                 .sans(13, .medium).foregroundStyle(Theme.ink)
             if !open {
-                Text("Public holidays aren’t counted, so the day after one is shown instead.")
+                Text("This doesn’t know about public holidays, so check before one.")
                     .sans(12).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
             }
             Rule().padding(.vertical, 4)
