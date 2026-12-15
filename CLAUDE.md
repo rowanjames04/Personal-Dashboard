@@ -38,6 +38,8 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
 - The user's own watchlist lives in the app's preferences (`defaults read com.rowanjames.personal-dashboard watchlist`). The repo is public, so don't put it in `defaultWatchlist`.
 - The backlog (games and books) is the user's own data, in `~/Library/Application Support/com.rowanjames.personal-dashboard/backlog.json`. It's the only copy: never overwrite or delete it, and keep old files loading if `BacklogItem` changes. Covers are in `covers/` beside it. Shows and films were taken off the page but may come back, so entries of those kinds still load and are kept.
 - **Auto-fill** uses Wikipedia's game infobox, then Steam, for games, and Open Library for books. None need a key. It only fills in by itself when one match is clearly right; otherwise the user picks. Keep it that way: a wrong guess is worse than a question.
+- Holdings (average buy price and shares) and the Overview's section order are also in the app's preferences (`holdings`, `overviewOrder`, `overviewHidden`). Holdings are private: never put them in the repo.
+- Market open and close times come from `StockMarket`'s normal hours, which don't know public holidays. Whether a market is open right now comes from the prices.
 - ASX tickers end in `.AX` (`WBC.AX`). `StockMarket` sorts symbols into the Stocks sub tabs.
 - Feed content is untrusted. Only http(s) links are allowed and markup is stripped.
 - Green and red always come with an arrow or a +/- sign, so color is never the only signal.
