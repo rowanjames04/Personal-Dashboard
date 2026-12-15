@@ -56,6 +56,34 @@ public enum StockMarket: String, CaseIterable, Identifiable, Sendable {
             self = .wallStreet
         }
     }
+
+    /// Normal trading hours, in the exchange's own time zone.
+    public var timeZone: TimeZone { TimeZone(identifier: self == .asx ? "Australia/Sydney" : "America/New_York")! }
+    private var opens: (hour: Int, minute: Int) { self == .asx ? (10, 0) : (9, 30) }
+    private var closes: (hour: Int, minute: Int) { (16, 0) }
+
+    /// The next weekday opening after `date`. Public holidays aren't known, so on one this is a day early.
+    public func nextOpen(after date: Date) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let today = calendar.startOfDay(for: date)
+        for offset in 0..<8 {
+            guard let day = calendar.date(byAdding: .day, value: offset, to: today),
+                  !calendar.isDateInWeekend(day),
+                  let open = calendar.date(bySettingHour: opens.hour, minute: opens.minute, second: 0, of: day),
+                  open > date else { continue }
+            return open
+        }
+        return date
+    }
+
+    /// When the session that's open at `date` closes.
+    public func close(after date: Date) -> Date {
+        var calendar = Calendar(identifier: .gregorian)
+        calendar.timeZone = timeZone
+        let close = calendar.date(bySettingHour: closes.hour, minute: closes.minute, second: 0, of: date) ?? date
+        return close > date ? close : date
+    }
 }
 
 /// The order of the watchlist on Stocks. The raw values are saved in the app's preferences.

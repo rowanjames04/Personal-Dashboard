@@ -40,3 +40,19 @@ import Testing
         #expect(WatchlistSort.moveAmount.sorted(symbols, quotes: quotes) == ["NVDA", "WBC.AX", "AMC", "HAS", "NEW"])
     }
 }
+
+@Suite struct MarketHoursTests {
+    private func date(_ text: String) -> Date { try! Date(text, strategy: .iso8601) }
+
+    @Test func findsTheNextOpening() {
+        // Friday evening in New York, so Monday morning.
+        #expect(StockMarket.wallStreet.nextOpen(after: date("2026-12-11T22:00:00Z")) == date("2026-12-14T14:30:00Z"))
+        // Before the bell on a weekday, so later that day.
+        #expect(StockMarket.wallStreet.nextOpen(after: date("2026-12-15T12:00:00Z")) == date("2026-12-15T14:30:00Z"))
+        // Sydney is on daylight time in December: 10am is 11pm UTC the day before.
+        #expect(StockMarket.asx.nextOpen(after: date("2026-12-15T06:00:00Z")) == date("2026-12-15T23:00:00Z"))
+        // Saturday in Sydney.
+        #expect(StockMarket.asx.nextOpen(after: date("2026-12-12T01:00:00Z")) == date("2026-12-13T23:00:00Z"))
+        #expect(StockMarket.asx.close(after: date("2026-12-15T01:00:00Z")) == date("2026-12-15T05:00:00Z"))
+    }
+}

@@ -135,14 +135,64 @@ private struct MarketStatus: View {
         } else if let updated = model.quotesUpdated {
             HStack(spacing: 6) {
                 ForEach(StockMarket.allCases) { market in
-                    if let open = model.isOpen(market) {
-                        MarketPill(open: open, title: "\(market.rawValue) \(open ? "open" : "closed")")
-                    }
+                    if let open = model.isOpen(market) { MarketButton(market: market, open: open, updated: updated) }
                 }
             }
-            .overlay(WindowDragArea())
-            .help("Prices updated \(updated.formatted(date: .omitted, time: .shortened))")
         }
+    }
+}
+
+/// A market's pill. Clicking it says how long until the market opens, or closes.
+private struct MarketButton: View {
+    let market: StockMarket
+    let open: Bool
+    let updated: Date
+    @State private var showing = false
+
+    var body: some View {
+        Button { showing.toggle() } label: { MarketPill(open: open, title: "\(market.rawValue) \(open ? "open" : "closed")") }
+            .buttonStyle(.plain)
+            .help(open ? "When \(market.rawValue) closes" : "When \(market.rawValue) opens")
+            .popover(isPresented: $showing, arrowEdge: .bottom) {
+                TimelineView(.periodic(from: .now, by: 15)) { context in
+                    MarketTimes(market: market, open: open, now: context.date, updated: updated)
+                }
+            }
+    }
+}
+
+private struct MarketTimes: View {
+    let market: StockMarket
+    let open: Bool
+    let now: Date
+    let updated: Date
+
+    var body: some View {
+        // The pill says whether it's open today, which covers holidays. The hours give the time.
+        let next = open ? market.close(after: now) : market.nextOpen(after: now)
+        VStack(alignment: .leading, spacing: 6) {
+            Text(open ? "\(market.rawValue) closes in" : "\(market.rawValue) opens in").sans(13).foregroundStyle(Theme.muted)
+            Text(Self.span(from: now, to: next)).serif(30).foregroundStyle(Theme.ink)
+            Text(next.formatted(.dateTime.weekday(.wide).hour().minute()) + " your time")
+                .sans(13, .medium).foregroundStyle(Theme.ink)
+            if !open {
+                Text("Public holidays aren’t counted, so the day after one is shown instead.")
+                    .sans(12).foregroundStyle(Theme.muted).fixedSize(horizontal: false, vertical: true)
+            }
+            Rule().padding(.vertical, 4)
+            Text("Prices updated \(updated.formatted(date: .omitted, time: .shortened))").sans(12).foregroundStyle(Theme.muted)
+        }
+        .padding(18)
+        .frame(width: 250, alignment: .leading)
+        .background(Theme.paper)
+    }
+
+    /// "17h 42m", or "42m" under an hour.
+    static func span(from start: Date, to end: Date) -> String {
+        let minutes = max(0, Int((end.timeIntervalSince(start) / 60).rounded(.up)))
+        let days = minutes / 1440, hours = minutes / 60 % 24, rest = minutes % 60
+        if days > 0 { return "\(days)d \(hours)h \(rest)m" }
+        return hours > 0 ? "\(hours)h \(rest)m" : "\(rest)m"
     }
 }
 
