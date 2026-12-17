@@ -142,10 +142,23 @@ public struct MediaLookup: Sendable {
 
     private func books(_ title: String, author: String) async throws -> LookupResult {
         var query = ["title": title, "limit": "20", "lang": "en",
-                     "fields": "key,title,author_name,first_publish_year,cover_i,edition_count"]
+                     "fields": "key,title,author_name,first_publish_year,cover_i,edition_count,editions,editions.title,editions.cover_i"]
         if !author.isEmpty { query["author"] = author }
-        let found = try Self.books(from: try await get(Self.url("https://openlibrary.org/search.json", query)), title: title)
-        if found.matches.contains(where: { Self.key($0.title) == Self.key(title) }) { return found }
+        var books = try Self.parse(try await get(Self.url("https://openlibrary.org/search.json", query)))
+        // Some books are listed under another title, such as a translation's original name, so a
+        // title search finds only stray records with one edition. A looser search also looks at
+        // each book's English edition, and finds both titles typed with their author and a word wrong.
+        let known = books.filter { Self.named($0, title) }.map { $0.edition_count ?? 0 }.max() ?? 0
+        if known < 5, title.count >= 3 {
+            var loose = query
+            loose["title"] = nil
+            loose["author"] = nil
+            loose["q"] = author.isEmpty ? title : "\(title) \(author)"
+            let more = try Self.parse(try await get(Self.url("https://openlibrary.org/search.json", loose)))
+            books += more.filter { book in !books.contains { $0.key == book.key } }
+        }
+        let found = Self.rank(books, title: title)
+        if books.contains(where: { Self.named($0, title) }) { return found }
         // Books are listed without their subtitle. The user still chooses, since "Dune: Messiah" isn't "Dune".
         if let colon = title.firstIndex(of: ":"), colon != title.startIndex {
             query["title"] = String(title[..<colon])
@@ -153,41 +166,60 @@ public struct MediaLookup: Sendable {
             let rest = found.matches.filter { match in !short.matches.contains { $0.id == match.id } }
             if !short.matches.isEmpty { return LookupResult(matches: Array((short.matches + rest).prefix(Self.shown)), best: nil) }
         }
-        if !found.matches.isEmpty { return found }
-        guard title.count >= 3 else { return found }
-        // A looser search, for a title typed with its author or with a word wrong.
-        query["title"] = nil
-        query["author"] = nil
-        query["q"] = author.isEmpty ? title : "\(title) \(author)"
-        return try Self.books(from: try await get(Self.url("https://openlibrary.org/search.json", query)), title: title)
+        return found
     }
 
-    static func books(from data: Data, title: String) throws -> LookupResult {
-        struct Reply: Decodable {
-            struct Book: Decodable {
-                let key: String
-                let title: String
-                let author_name: [String]?
-                let first_publish_year: Int?
+    struct Book: Decodable {
+        struct Editions: Decodable {
+            struct Edition: Decodable {
+                let title: String?
                 let cover_i: Int?
-                let edition_count: Int?
             }
-            let docs: [Book]
+            let docs: [Edition]
         }
-        let books = try JSONDecoder().decode(Reply.self, from: data).docs.filter { book in
+        let key: String
+        let title: String
+        let author_name: [String]?
+        let first_publish_year: Int?
+        let cover_i: Int?
+        let edition_count: Int?
+        /// With `lang=en`, the English edition that best fits the search.
+        let editions: Editions?
+        var edition: Editions.Edition? { editions?.docs.first }
+    }
+
+    static func parse(_ data: Data) throws -> [Book] {
+        struct Reply: Decodable { let docs: [Book] }
+        return try JSONDecoder().decode(Reply.self, from: data).docs
+    }
+
+    static func books(from data: Data, title: String) throws -> LookupResult { rank(try parse(data), title: title) }
+
+    /// Whether a book goes by this title, in its own name or its English edition's.
+    static func named(_ book: Book, _ title: String) -> Bool {
+        key(book.title) == key(title) || book.edition?.title.map(key) == key(title)
+    }
+
+    static func rank(_ found: [Book], title: String) -> LookupResult {
+        let books = found.filter { book in
             // Books about the book, which often carry its name.
             let about = #"^(summary|study guide|sparknotes|cliffsnotes|workbook|analysis|conversation)\b|\bsummary\b"#
             return title.range(of: about, options: [.regularExpression, .caseInsensitive]) != nil
                 || book.title.range(of: about, options: [.regularExpression, .caseInsensitive]) == nil
         }
-        func match(_ book: Reply.Book) -> MediaMatch {
+        func match(_ book: Book) -> MediaMatch {
             var seen = Set<String>()
             let authors = (book.author_name ?? []).filter { seen.insert(key($0)).inserted }
-            let cover = { (size: String) in book.cover_i.flatMap { URL(string: "https://covers.openlibrary.org/b/id/\($0)-\(size).jpg") } }
-            return MediaMatch(id: book.key, title: book.title, creator: authors.prefix(3).joined(separator: ", "),
+            // A book listed under a title that isn't the one typed, or isn't in English, is shown
+            // by its English edition's title, and that edition's cover.
+            let english = key(book.title) != key(title) && (book.edition?.title.map(key) == key(title) || !book.title.contains { $0.isASCII && $0.isLetter })
+            let name = english ? book.edition?.title.map(capitalized) ?? book.title : book.title
+            let id = english ? book.edition?.cover_i ?? book.cover_i : book.cover_i
+            let cover = { (size: String) in id.flatMap { URL(string: "https://covers.openlibrary.org/b/id/\($0)-\(size).jpg") } }
+            return MediaMatch(id: book.key, title: name, creator: authors.prefix(3).joined(separator: ", "),
                               year: book.first_publish_year, coverURL: cover("L"), thumbnailURL: cover("M"))
         }
-        let exact = books.filter { key($0.title) == key(title) }.sorted { ($0.edition_count ?? 0) > ($1.edition_count ?? 0) }
+        let exact = books.filter { named($0, title) }.sorted { ($0.edition_count ?? 0) > ($1.edition_count ?? 0) }
         let rest = books.filter { book in !exact.contains { $0.key == book.key } }
         // Many books share a title. One with far more editions than the others is the one people mean.
         let clear = exact.count == 1 || (exact.count > 1 && (exact[0].edition_count ?? 0) >= 5 * max(1, exact[1].edition_count ?? 0))
@@ -195,6 +227,15 @@ public struct MediaLookup: Sendable {
     }
 
     // MARK: Helpers
+
+    /// Some editions are listed all in lower case: "courage to be disliked".
+    static func capitalized(_ title: String) -> String {
+        guard title == title.lowercased() else { return title }
+        let small: Set = ["a", "an", "and", "as", "at", "by", "for", "in", "of", "on", "or", "the", "to"]
+        return title.split(separator: " ").enumerated().map { index, word in
+            index > 0 && small.contains(String(word)) ? String(word) : word.prefix(1).uppercased() + word.dropFirst()
+        }.joined(separator: " ")
+    }
 
     /// What's left of a title when case, accents, punctuation and roman numerals don't matter.
     static func key(_ title: String) -> String {

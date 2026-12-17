@@ -44,6 +44,17 @@ import Testing
         #expect(try MediaLookup.games(from: Data(#"{"batchcomplete":true}"#.utf8), title: "x").matches.isEmpty)
     }
 
+    @Test func findsBooksByTheirEnglishEdition() throws {
+        let docs = #"{"docs":[{"key":"a","title":"嫌われる勇気","author_name":["Ichirō Kishimi","Fumitake Koga"],"edition_count":17,"cover_i":1,"editions":{"docs":[{"title":"The Courage to be Disliked","cover_i":2}]}},{"key":"b","title":"The Courage to Be Disliked","author_name":["Namita Gokhale"],"edition_count":1,"cover_i":3,"editions":{"docs":[{"title":"Never Never Land","cover_i":3}]}},{"key":"c","title":"Children of Dune","edition_count":77,"editions":{"docs":[{"title":"Children of Dune (Dune Chronicles, Book 3)"}]}}]}"#
+        let found = try MediaLookup.books(from: Data(docs.utf8), title: "the courage to be disliked")
+        #expect(found.best?.creator == "Ichirō Kishimi, Fumitake Koga")
+        #expect(found.best?.title == "The Courage to be Disliked")
+        #expect(found.best?.coverURL?.lastPathComponent == "2-L.jpg")
+        #expect(found.matches.last?.title == "Children of Dune")
+        #expect(MediaLookup.capitalized("courage to be disliked") == "Courage to Be Disliked")
+        #expect(MediaLookup.capitalized("The Courage to be Disliked") == "The Courage to be Disliked")
+    }
+
     @Test func fillsBooksOnlyWhenSure() throws {
         func books(_ docs: String, _ title: String) throws -> LookupResult { try MediaLookup.books(from: Data("{\"docs\":[\(docs)]}".utf8), title: title) }
         let code = #"{"key":"a","title":"Clean Code","author_name":["Elijah Lewis"],"edition_count":1},{"key":"b","title":"Clean Code","author_name":["Robert C. Martin"],"edition_count":13,"cover_i":7}"#
