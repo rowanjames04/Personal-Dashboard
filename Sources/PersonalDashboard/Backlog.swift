@@ -30,9 +30,10 @@ final class Backlog {
         if self.error == nil { self.error = place.problem }
     }
 
-    /// The list is kept in Documents, where it's easy to find and back up if anything happens to
-    /// the app. Before 0.9 it was in Application Support; a list there is copied over the first
-    /// time, and the old copy is left alone. If Documents can't be used, the old place still is.
+    /// The list is kept in Documents › Dashboard, where it's easy to find and back up if anything
+    /// happens to the app. It was in Application Support before 0.9, and in Documents › Dashboard
+    /// Backlog in 0.9.0. The newest of those is copied over the first time, and old copies are
+    /// left alone. If Documents can't be used, the list stays in Application Support.
     nonisolated static func locate() -> (file: URL, problem: String?) {
         let own = URL.applicationSupportDirectory
             .appending(path: Bundle.main.bundleIdentifier ?? "com.rowanjames.personal-dashboard.dev")
@@ -40,9 +41,11 @@ final class Backlog {
         // `swift run` has no bundle identifier and keeps its own list, away from the real one.
         guard Bundle.main.bundleIdentifier != nil else { return (own, nil) }
         // Not named "Personal Dashboard", so Spotlight never opens it in place of the app.
-        let documents = URL.documentsDirectory.appending(path: "Dashboard Backlog").appending(path: "backlog.json")
+        let documents = URL.documentsDirectory.appending(path: "Dashboard").appending(path: "backlog.json")
+        let earlier = URL.documentsDirectory.appending(path: "Dashboard Backlog").appending(path: "backlog.json")
+        let source = FileManager.default.fileExists(atPath: earlier.path) ? earlier : own
         do {
-            try BacklogStore(file: documents).copyIn(from: BacklogStore(file: own))
+            try BacklogStore(file: documents).copyIn(from: BacklogStore(file: source))
             return (documents, nil)
         } catch {
             return (own, "Your list couldn’t be moved to Documents, so it’s still kept inside the app’s own folder. \(error.localizedDescription)")
