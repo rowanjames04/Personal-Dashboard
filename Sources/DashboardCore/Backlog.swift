@@ -79,6 +79,24 @@ public struct BacklogStore: Sendable {
         try encoder.encode(items).write(to: file, options: .atomic)
     }
 
+    /// Copies another store's list and covers here, if this store has no list yet. The other
+    /// store is left as it was. Returns whether it copied anything.
+    @discardableResult
+    public func copyIn(from old: BacklogStore) throws -> Bool {
+        let files = FileManager.default
+        guard !files.fileExists(atPath: file.path), files.fileExists(atPath: old.file.path) else { return false }
+        try files.createDirectory(at: covers, withIntermediateDirectories: true)
+        for name in (try? files.contentsOfDirectory(atPath: old.covers.path)) ?? [] where !name.hasPrefix(".") {
+            if !files.fileExists(atPath: coverURL(name).path) { try files.copyItem(at: old.coverURL(name), to: coverURL(name)) }
+        }
+        // The list goes last and all at once, so a copy that stops halfway is tried again next time.
+        let partial = file.appendingPathExtension("partial")
+        try? files.removeItem(at: partial)
+        try files.copyItem(at: old.file, to: partial)
+        try files.moveItem(at: partial, to: file)
+        return true
+    }
+
     // MARK: Covers
 
     public struct NotAnImage: LocalizedError {

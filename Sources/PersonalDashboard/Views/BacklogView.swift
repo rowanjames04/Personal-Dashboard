@@ -1,3 +1,4 @@
+import AppKit
 import DashboardCore
 import SwiftUI
 import UniformTypeIdentifiers
@@ -20,6 +21,17 @@ struct BacklogView: View {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Backlog").serif(36).foregroundStyle(Theme.ink)
+                    Button {
+                        NSWorkspace.shared.activateFileViewerSelecting([backlog.folder])
+                    } label: {
+                        Label(backlog.folder.path.replacingOccurrences(of: NSHomeDirectory() + "/", with: "").replacingOccurrences(of: "/", with: " › "),
+                              systemImage: "folder")
+                    }
+                    .buttonStyle(.plain)
+                    .sans(13)
+                    .foregroundStyle(Theme.muted)
+                    .help("Show the saved list and covers in Finder")
+                    .padding(.leading, 12)
                     Spacer()
                     PillPicker(options: [false, true], selection: $showingFinished) { $0 ? "Finished \(finished)" : "Up next" }
                 }

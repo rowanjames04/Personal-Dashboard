@@ -47,6 +47,34 @@ import Testing
         #expect(store.coverURL("../../backlog.json").deletingLastPathComponent().lastPathComponent == "covers")
     }
 
+    @Test func copiesAnOldListAcross() throws {
+        let old = BacklogStore(file: folder.appending(path: "old/backlog.json"))
+        let new = BacklogStore(file: folder.appending(path: "new/backlog.json"))
+        defer { try? FileManager.default.removeItem(at: folder) }
+        #expect(try !new.copyIn(from: old))
+        let cover = try old.saveCover(try #require(BacklogStore.shrink(png())))
+        let items = [BacklogItem(title: "Dune", creator: "Frank Herbert", cover: cover, kind: .book)]
+        try old.save(items)
+        #expect(try new.copyIn(from: old))
+        #expect(try new.load() == items)
+        #expect(FileManager.default.fileExists(atPath: new.coverURL(cover).path))
+        #expect(try old.load() == items)
+        // Once there's a list here it's never replaced.
+        try new.save([])
+        #expect(try !new.copyIn(from: old))
+        #expect(try new.load().isEmpty)
+    }
+
+    private func png() throws -> Data {
+        let context = try #require(CGContext(data: nil, width: 40, height: 60, bitsPerComponent: 8, bytesPerRow: 0,
+                                             space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue))
+        let data = NSMutableData()
+        let target = try #require(CGImageDestinationCreateWithData(data, "public.png" as CFString, 1, nil))
+        CGImageDestinationAddImage(target, try #require(context.makeImage()), nil)
+        #expect(CGImageDestinationFinalize(target))
+        return data as Data
+    }
+
     @Test func keepsAFileItCannotRead() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

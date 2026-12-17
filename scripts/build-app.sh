@@ -38,7 +38,10 @@ plist="$app/Contents/Info.plist"
   -c "Add :DashboardRepoURL string ${DASHBOARD_REPO_URL:-https://github.com/rowanjames04/Personal-Dashboard.git}" \
   "$plist"
 
-codesign --force --sign - "$app"
+# An ad-hoc signature's identity is normally its hash, which changes with every build, so macOS
+# would ask again for the Documents folder after each update. Naming the bundle identifier as
+# the requirement keeps that permission across updates.
+codesign --force --sign - -r='designated => identifier "com.rowanjames.personal-dashboard"' "$app"
 echo "Built $app"
 
 if [ "$install" = 1 ]; then

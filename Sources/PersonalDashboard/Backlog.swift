@@ -13,21 +13,40 @@ final class Backlog {
     let lookup = MediaLookup()
     private let store: BacklogStore
 
-    init(file: URL = Backlog.defaultFile) {
-        store = BacklogStore(file: file)
+    /// The folder the list and its covers are in.
+    let folder: URL
+
+    /// With no file given, it uses the one in Documents.
+    init(file: URL? = nil) {
+        let place = file.map { (file: $0, problem: String?.none) } ?? Self.locate()
+        store = BacklogStore(file: place.file)
+        folder = place.file.deletingLastPathComponent()
         do {
             items = try store.load()
         } catch {
             self.error = error.localizedDescription
             canEdit = error is BacklogStore.Unreadable
         }
+        if self.error == nil { self.error = place.problem }
     }
 
-    /// `swift run` has no bundle identifier and gets its own file, away from the real list.
-    nonisolated static var defaultFile: URL {
-        URL.applicationSupportDirectory
+    /// The list is kept in Documents, where it's easy to find and back up if anything happens to
+    /// the app. Before 0.9 it was in Application Support; a list there is copied over the first
+    /// time, and the old copy is left alone. If Documents can't be used, the old place still is.
+    nonisolated static func locate() -> (file: URL, problem: String?) {
+        let own = URL.applicationSupportDirectory
             .appending(path: Bundle.main.bundleIdentifier ?? "com.rowanjames.personal-dashboard.dev")
             .appending(path: "backlog.json")
+        // `swift run` has no bundle identifier and keeps its own list, away from the real one.
+        guard Bundle.main.bundleIdentifier != nil else { return (own, nil) }
+        // Not named "Personal Dashboard", so Spotlight never opens it in place of the app.
+        let documents = URL.documentsDirectory.appending(path: "Dashboard Backlog").appending(path: "backlog.json")
+        do {
+            try BacklogStore(file: documents).copyIn(from: BacklogStore(file: own))
+            return (documents, nil)
+        } catch {
+            return (own, "Your list couldn’t be moved to Documents, so it’s still kept inside the app’s own folder. \(error.localizedDescription)")
+        }
     }
 
     func coverURL(_ item: BacklogItem) -> URL? { item.cover.map(store.coverURL) }
