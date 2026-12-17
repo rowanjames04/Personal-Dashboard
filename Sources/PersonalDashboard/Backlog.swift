@@ -14,42 +14,26 @@ final class Backlog {
     private let store: BacklogStore
 
     /// The folder the list and its covers are in.
-    let folder: URL
+    var folder: URL { store.file.deletingLastPathComponent() }
 
-    /// With no file given, it uses the one in Documents.
-    init(file: URL? = nil) {
-        let place = file.map { (file: $0, problem: String?.none) } ?? Self.locate()
-        store = BacklogStore(file: place.file)
-        folder = place.file.deletingLastPathComponent()
+    init(file: URL = Backlog.defaultFile) {
+        store = BacklogStore(file: file)
         do {
             items = try store.load()
         } catch {
             self.error = error.localizedDescription
             canEdit = error is BacklogStore.Unreadable
         }
-        if self.error == nil { self.error = place.problem }
     }
 
-    /// The list is kept in Documents › Dashboard, where it's easy to find and back up if anything
-    /// happens to the app. It was in Application Support before 0.9, and in Documents › Dashboard
-    /// Backlog in 0.9.0. The newest of those is copied over the first time, and old copies are
-    /// left alone. If Documents can't be used, the list stays in Application Support.
-    nonisolated static func locate() -> (file: URL, problem: String?) {
-        let own = URL.applicationSupportDirectory
-            .appending(path: Bundle.main.bundleIdentifier ?? "com.rowanjames.personal-dashboard.dev")
-            .appending(path: "backlog.json")
-        // `swift run` has no bundle identifier and keeps its own list, away from the real one.
-        guard Bundle.main.bundleIdentifier != nil else { return (own, nil) }
-        // Not named "Personal Dashboard", so Spotlight never opens it in place of the app.
-        let documents = URL.documentsDirectory.appending(path: "Dashboard").appending(path: "backlog.json")
-        let earlier = URL.documentsDirectory.appending(path: "Dashboard Backlog").appending(path: "backlog.json")
-        let source = FileManager.default.fileExists(atPath: earlier.path) ? earlier : own
-        do {
-            try BacklogStore(file: documents).copyIn(from: BacklogStore(file: source))
-            return (documents, nil)
-        } catch {
-            return (own, "Your list couldn’t be moved to Documents, so it’s still kept inside the app’s own folder. \(error.localizedDescription)")
+    /// Documents › Dashboard, where it's easy to find and back up if anything happens to the app.
+    /// It isn't named "Personal Dashboard", so Spotlight never opens it in place of the app.
+    /// `swift run` has no bundle identifier and keeps its own list, away from the real one.
+    nonisolated static var defaultFile: URL {
+        guard Bundle.main.bundleIdentifier != nil else {
+            return URL.applicationSupportDirectory.appending(path: "com.rowanjames.personal-dashboard.dev").appending(path: "backlog.json")
         }
+        return URL.documentsDirectory.appending(path: "Dashboard").appending(path: "backlog.json")
     }
 
     func coverURL(_ item: BacklogItem) -> URL? { item.cover.map(store.coverURL) }

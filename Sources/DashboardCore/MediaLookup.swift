@@ -28,7 +28,6 @@ public struct MediaLookup: Sendable {
         switch kind {
         case .game: try await games(title)
         case .book: try await books(title, author: creator)
-        case .screen, .other: LookupResult(matches: [], best: nil)
         }
     }
 

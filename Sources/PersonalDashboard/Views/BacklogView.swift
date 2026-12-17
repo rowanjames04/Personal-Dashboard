@@ -16,7 +16,7 @@ struct BacklogView: View {
 
     var body: some View {
         let backlog = model.backlog
-        let finished = backlog.items.filter { $0.finished != nil && [.book, .game].contains($0.kind) }.count
+        let finished = backlog.items.filter { $0.finished != nil }.count
         ScrollView {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .firstTextBaseline) {
@@ -379,7 +379,6 @@ private struct EntryRow: View {
                     }
                     .help("Change the date")
                 }
-                if !item.note.isEmpty { Text(item.note).sans(12).foregroundStyle(Theme.muted) }
             }
             .lineLimit(2)
             Spacer(minLength: 4)
