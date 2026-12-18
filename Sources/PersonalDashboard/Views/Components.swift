@@ -366,3 +366,37 @@ struct Thumbnail: View {
             .accessibilityHidden(true)
     }
 }
+
+/// A small boxed menu that picks how a list is ordered.
+struct SortMenu<Option: Hashable & CaseIterable & Identifiable>: View where Option.AllCases: RandomAccessCollection {
+    @Binding var sort: Option
+    var options: [Option] = Array(Option.allCases)
+    var help = ""
+    let title: (Option) -> String
+
+    var body: some View {
+        Menu {
+            Picker("Sort by", selection: $sort) {
+                ForEach(options) { Text(title($0)).tag($0) }
+            }
+            .pickerStyle(.inline)
+        } label: {
+            HStack(spacing: 5) {
+                Image(systemName: "arrow.up.arrow.down").font(.system(size: 10, weight: .semibold))
+                Text(title(sort)).sans(12, .medium)
+            }
+            .foregroundStyle(Theme.ink)
+            .padding(.horizontal, 9)
+            .frame(height: 28)
+            .background(Theme.raised, in: .rect(cornerRadius: 8))
+            .overlay { RoundedRectangle(cornerRadius: 8).strokeBorder(Theme.line) }
+            .contentShape(.rect)
+        }
+        .menuStyle(.button)
+        .buttonStyle(.plain)
+        .menuIndicator(.hidden)
+        .fixedSize()
+        .help(help)
+        .accessibilityLabel("Sort by \(title(sort))")
+    }
+}

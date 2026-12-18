@@ -33,6 +33,22 @@ import Testing
         #expect(store.coverURL("../../backlog.json").deletingLastPathComponent().lastPathComponent == "covers")
     }
 
+    @Test func sortsFinishedLists() {
+        func day(_ n: Double) -> Date { Date(timeIntervalSinceReferenceDate: n * 86_400) }
+        let items = [BacklogItem(title: "The Hobbit", creator: "J.R.R. Tolkien", kind: .book, finished: day(2)),
+                     BacklogItem(title: "Animal Farm", creator: "George Orwell", kind: .book, finished: day(3)),
+                     BacklogItem(title: "Normal People", creator: "Sally Rooney", kind: .book, finished: day(1)),
+                     BacklogItem(title: "Dune", creator: "Frank Herbert", kind: .book, finished: day(1))]
+        func titles(_ sort: FinishedSort) -> [String] { sort.sorted(items).map(\.title) }
+        #expect(titles(.newest) == ["Animal Farm", "The Hobbit", "Dune", "Normal People"])
+        #expect(titles(.oldest) == ["Dune", "Normal People", "The Hobbit", "Animal Farm"])
+        #expect(titles(.title) == ["Animal Farm", "Dune", "The Hobbit", "Normal People"])
+        #expect(titles(.creator) == ["Dune", "Animal Farm", "Normal People", "The Hobbit"])
+        let games = [BacklogItem(title: "Hades", creator: "Supergiant Games", kind: .game),
+                     BacklogItem(title: "Elden Ring", creator: "Bandai Namco Entertainment", kind: .game)]
+        #expect(FinishedSort.creator.sorted(games).map(\.title) == ["Elden Ring", "Hades"])
+    }
+
     @Test func keepsAFileItCannotRead() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -72,17 +72,36 @@ private struct Shelf: View {
     let kind: BacklogItem.Kind
     let finished: Bool
     @State private var editing: UUID?
+    /// Saved for books and games apart, since a game has no author.
+    @AppStorage private var sort: FinishedSort
+
+    init(kind: BacklogItem.Kind, finished: Bool) {
+        self.kind = kind
+        self.finished = finished
+        _sort = AppStorage(wrappedValue: .newest, "finishedSort." + kind.rawValue)
+    }
 
     var body: some View {
         let items = model.backlog.items.filter { $0.kind == kind }
         let waiting = items.filter { $0.finished == nil }
-        let done = items.filter { $0.finished != nil }.sorted { $0.finished! > $1.finished! }
+        let done = sort.sorted(items.filter { $0.finished != nil })
         VStack(alignment: .leading, spacing: 18) {
             HStack(alignment: .firstTextBaseline) {
                 Text(kind.title).serif(26).foregroundStyle(Theme.ink)
                 Spacer()
                 let count = finished ? done.count : waiting.count
                 if count > 0 { Text(finished ? "\(count) finished" : "\(count) to go").sans(13).foregroundStyle(Theme.muted) }
+                if finished, count > 1 {
+                    SortMenu(sort: $sort) {
+                        switch $0 {
+                        case .newest: "Recently finished"
+                        case .oldest: "First finished"
+                        case .title: "Title A to Z"
+                        case .creator: kind == .book ? "Author A to Z" : "Publisher A to Z"
+                        }
+                    }
+                    .padding(.leading, 8)
+                }
             }
             if finished {
                 if done.isEmpty {

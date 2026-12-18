@@ -30,6 +30,38 @@ public struct BacklogItem: Codable, Identifiable, Equatable, Sendable {
     }
 }
 
+/// How a finished list is ordered.
+public enum FinishedSort: String, CaseIterable, Identifiable, Sendable {
+    case newest, oldest, title, creator
+    public var id: String { rawValue }
+
+    /// Titles sort without a leading "The", "A" or "An". Books sort by their first author's
+    /// surname, games by publisher. Ties go to the title.
+    public func sorted(_ items: [BacklogItem]) -> [BacklogItem] {
+        func name(_ text: String) -> String {
+            text.lowercased().replacing(/^(the|a|an)\s+/, with: "")
+        }
+        func creator(_ item: BacklogItem) -> String {
+            let first = item.creator.split(separator: ",").first.map(String.init) ?? ""
+            return item.kind == .book ? (first.split(separator: " ").last.map(String.init) ?? "") + " " + first : first
+        }
+        let byTitle = { (a: BacklogItem, b: BacklogItem) in name(a.title).localizedStandardCompare(name(b.title)) == .orderedAscending }
+        let when = { (item: BacklogItem) in item.finished ?? item.added }
+        return items.sorted { a, b in
+            switch self {
+            case .newest: when(a) != when(b) ? when(a) > when(b) : byTitle(a, b)
+            case .oldest: when(a) != when(b) ? when(a) < when(b) : byTitle(a, b)
+            case .title: byTitle(a, b)
+            case .creator:
+                switch creator(a).localizedStandardCompare(creator(b)) {
+                case .orderedSame: byTitle(a, b)
+                case let order: order == .orderedAscending
+                }
+            }
+        }
+    }
+}
+
 /// Keeps the backlog in a JSON file. It's the only copy, so a file that can't be read is set
 /// aside and never overwritten.
 public struct BacklogStore: Sendable {
