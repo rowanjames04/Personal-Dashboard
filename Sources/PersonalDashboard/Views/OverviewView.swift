@@ -88,8 +88,9 @@ struct OverviewView: View {
     }
 
     private var news: some View {
-        // The lead is the newest tech or AI story with enough text to fill the panel.
-        let lead = model.articles.first { [.ai, .tech].contains($0.source.category) && !$0.summary.isEmpty }
+        // The lead is the newest tech or AI story with a summary, one with a picture if there is one.
+        let leads = model.articles.filter { [.ai, .tech].contains($0.source.category) && !$0.summary.isEmpty }
+        let lead = leads.first { $0.imageURL != nil } ?? leads.first
         let others = model.articles.filter { $0 != lead }
         let latest = NewsService.varied(others.filter { $0.source.category != .ai }, count: 6, perSource: 1)
         let ai = NewsService.varied(others.filter { $0.source.category == .ai }, count: 9, perSource: 2)

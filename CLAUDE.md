@@ -52,7 +52,7 @@ Modelled on the Stake trading app, not on Apple's own apps. Don't use Stake's lo
 - Serif (Charter) for prices, page titles and lead headlines. Helvetica Neue for everything else.
 - Colors and fonts come from `Theme.swift` only. No system colors, sidebars, `List`s or grouped `Form`s.
 - Green and red mean up and down. Green is also the one accent for selected controls.
-- The dark gradient `NightPanel` is for one lead story per screen.
+- One `LeadStory` per screen: a serif headline beside its picture, on a plain panel. No gradients.
 - The active tab in `TabStrip` joins the page below, so the top of every page must be `Theme.paper`.
 - Check both light and dark.
 

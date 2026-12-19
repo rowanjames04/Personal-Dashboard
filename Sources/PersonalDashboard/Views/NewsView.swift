@@ -16,7 +16,8 @@ struct NewsView: View {
     var body: some View {
         @Bindable var model = model
         let articles = shown
-        let lead = search.isEmpty ? articles.first { !$0.summary.isEmpty } : nil
+        // The lead is the newest story with a summary, one with a picture if there is one.
+        let lead = search.isEmpty ? articles.first { !$0.summary.isEmpty && $0.imageURL != nil } ?? articles.first { !$0.summary.isEmpty } : nil
         ScrollView {
             LazyVStack(alignment: .leading, spacing: 0) {
                 HStack(spacing: 16) {

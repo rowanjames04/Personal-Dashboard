@@ -210,7 +210,7 @@ private struct ArticleActions: ViewModifier {
 /// Colored letters and the site's name, for the top right of a story.
 struct SourceMarker: View {
     let source: NewsSource
-    var onDark = false
+    var background = Theme.panel
 
     var body: some View {
         let marker = Theme.marker(for: source.id) ?? (String(source.name.prefix(1)), Theme.flatFill)
@@ -221,13 +221,13 @@ struct SourceMarker: View {
                 .frame(width: 18, height: 18)
                 .background(marker.color, in: .rect(cornerRadius: 4))
                 .accessibilityHidden(true)
-            Text(source.name).sans(12, .medium).foregroundStyle(onDark ? .white : Theme.ink)
+            Text(source.name).sans(12, .medium).foregroundStyle(Theme.ink)
         }
         .lineLimit(1)
         .padding(.leading, 4)
         .padding(.trailing, 8)
         .frame(height: 26)
-        .background(onDark ? Color.white.opacity(0.14) : Theme.panel, in: .rect(cornerRadius: 7))
+        .background(background, in: .rect(cornerRadius: 7))
         .fixedSize()
     }
 }
@@ -329,25 +329,51 @@ struct FeatureCard: View {
     }
 }
 
+/// The one story a screen leads with: a large serif headline beside its picture, on a plain
+/// panel. Without a picture the headline takes the whole card.
 struct LeadStory: View {
+    @Environment(AppModel.self) private var model
     let article: Article
+    @State private var hovering = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Spacer(minLength: 48)
-            Text(article.title).serif(28).foregroundStyle(.white).lineLimit(3)
-            if !article.summary.isEmpty {
-                Text(article.summary).sans(14).foregroundStyle(.white.opacity(0.75)).lineLimit(2).lineSpacing(2)
+        HStack(alignment: .top, spacing: 0) {
+            VStack(alignment: .leading, spacing: 12) {
+                HStack(spacing: 10) {
+                    Text("TOP STORY").sans(11, .bold).tracking(1.2).foregroundStyle(Theme.greenText)
+                    Text(article.date.ago).sans(12).foregroundStyle(Theme.muted)
+                }
+                Text(article.title)
+                    .serif(30)
+                    .foregroundStyle(model.isRead(article) ? Theme.muted : Theme.ink)
+                    .lineLimit(4)
+                    .lineSpacing(1)
+                    .fixedSize(horizontal: false, vertical: true)
+                if !article.summary.isEmpty {
+                    Text(article.summary).sans(14).foregroundStyle(Theme.muted).lineLimit(3).lineSpacing(3)
+                }
+                Spacer(minLength: 0)
+                SourceMarker(source: article.source, background: Theme.raised)
             }
-            Text(article.date.ago).sans(12).foregroundStyle(.white.opacity(0.75))
+            .multilineTextAlignment(.leading)
+            .padding(26)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
+            if let image = article.imageURL {
+                Thumbnail(url: image)
+                    .frame(width: 340)
+                    .frame(maxHeight: .infinity)
+                    .clipShape(.rect(cornerRadius: 12))
+                    .padding(10)
+            }
         }
-        .multilineTextAlignment(.leading)
-        .padding(24)
-        .frame(maxWidth: .infinity, minHeight: 230, alignment: .bottomLeading)
-        .overlay(alignment: .topTrailing) { SourceMarker(source: article.source, onDark: true).padding(16) }
-        .background(NightPanel())
+        .frame(minHeight: 250)
+        .background(hovering ? Theme.raised : Theme.panel)
         .clipShape(.rect(cornerRadius: 16))
+        .overlay { RoundedRectangle(cornerRadius: 16).strokeBorder(hovering ? Theme.line : .clear) }
+        .shadow(color: .black.opacity(hovering ? 0.10 : 0), radius: 12, y: 4)
         .contentShape(.rect)
+        .onHover { hovering = $0 }
+        .animation(.easeOut(duration: 0.15), value: hovering)
         .modifier(ArticleActions(article: article))
     }
 }

@@ -130,22 +130,3 @@ struct PillPicker<Option: Hashable>: View {
         }
     }
 }
-
-/// The dark, softly lit surface behind a headline.
-struct NightPanel: View {
-    var body: some View {
-        GeometryReader { proxy in
-            let size = max(proxy.size.width, proxy.size.height)
-            ZStack {
-                Color(red: 0.07, green: 0.07, blue: 0.07)
-                RadialGradient(colors: [Color(red: 0.33, green: 0.39, blue: 0.43), .clear],
-                               center: .init(x: 1, y: 0), startRadius: 0, endRadius: size * 0.75)
-                RadialGradient(colors: [Color(red: 0.42, green: 0.24, blue: 0.10).opacity(0.75), .clear],
-                               center: .init(x: 0.75, y: 1.1), startRadius: 0, endRadius: size * 0.5)
-                RadialGradient(colors: [Color(red: 0.20, green: 0.24, blue: 0.16), .clear],
-                               center: .init(x: 0, y: 0.6), startRadius: 0, endRadius: size * 0.5)
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
