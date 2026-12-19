@@ -1,6 +1,6 @@
 # Personal Dashboard
 
-A native macOS app (SwiftUI, macOS 14+) for one user. It shows stock prices and tech, AI, market and security news, and updates itself from GitHub.
+A native macOS app (SwiftUI, macOS 14+) for one user. It shows stock prices and tech, AI, market and security news, keeps a backlog of books, games and shows and Are.na-style collections, and updates itself from GitHub.
 
 ## Commands
 
@@ -20,7 +20,10 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
   - `News.swift`: the list of news sources, fetching, merging
   - `FeedParser.swift`: RSS and Atom parsing
   - `Backlog.swift`: backlog entries, the JSON file they live in, and their covers
-  - `MediaLookup.swift`: Auto-fill, which finds a game's publisher or a book's author, and a cover
+  - `MediaLookup.swift`: Auto-fill, which finds a game's publisher, a book's author or a show's creator, and a cover
+  - `Collections.swift`: collections and their blocks (pictures, links, notes, files), and the files saved with them
+  - `LinkPreview.swift`: a link's title, summary and picture, read from the page
+  - `Changelog.swift`: every version and what changed in it, shown under Settings › Version history
   - `Updater.swift`: update check, build and bundle swap
 - `Sources/PersonalDashboard`: the app. `AppModel.swift` holds all state; `Views/` has one file per screen
   - `Theme.swift`: colors, type, buttons. `Views/PricePanel.swift`: the price headline, chart and range picker
@@ -37,12 +40,15 @@ It's a plain Swift package with no Xcode project and no third-party dependencies
 - A build with uncommitted changes has no commit recorded and shows as a "local build".
 - Whatever is on `main` gets built and run by the installed app, so `main` must always build. `build-app.sh` must stay non-interactive, and must keep writing to `<output>/Personal Dashboard.app`.
 - The user's own watchlist lives in the app's preferences (`defaults read com.rowanjames.personal-dashboard watchlist`). The repo is public, so don't put it in `defaultWatchlist`.
-- The backlog (games and books) is the user's own data, in `~/Documents/Dashboard/backlog.json`, so they can find it and back it up if anything happens to the app. It's the only copy: never overwrite or delete it, and keep old files loading if `BacklogItem` changes. Covers are in `covers/` beside it. `Documents/Dashboard` may hold more of the app's files later. `swift run` keeps its own list in Application Support.
-- **Auto-fill** uses Wikipedia's game infobox, then Steam, for games, and Open Library for books. None need a key. It only fills in by itself when one match is clearly right; otherwise the user picks. Keep it that way: a wrong guess is worse than a question.
+- The backlog (books, games and shows) is the user's own data, in `~/Documents/Dashboard/backlog.json`, so they can find it and back it up if anything happens to the app. It's the only copy: never overwrite or delete it, and keep old files loading if `BacklogItem` changes. Covers are in `covers/` beside it. `swift run` keeps its own files in Application Support. `DashboardFolder` names the folder; use it for any new file.
+- Collections are the user's own data too: `~/Documents/Dashboard/collections.json`, with pictures and files in `collections/` beside it. Same rules as the backlog. Files are moved to the Trash, never deleted, and only once no collection holds them.
+- Anything dropped or pasted goes through `Drops`, which reads files, picture data, links and text the same way for every drop target.
+- **Each version bump adds an entry to `Changelog.releases`**, in plain words for the user. A test checks it matches `VERSION`.
+- **Auto-fill** uses Wikipedia's game infobox, then Steam, for games, Open Library for books, and TVmaze for shows. None need a key. It only fills in by itself when one match is clearly right; otherwise the user picks. Keep it that way: a wrong guess is worse than a question.
 - Holdings (average buy price and shares) and the Overview's section order are also in the app's preferences (`holdings`, `overviewOrder`, `overviewHidden`). Holdings are private: never put them in the repo.
 - Market open and close times come from `StockMarket`'s normal hours, which don't know public holidays. Whether a market is open right now comes from the prices.
 - ASX tickers end in `.AX` (`WBC.AX`). `StockMarket` sorts symbols into the Stocks sub tabs.
-- Feed content is untrusted. Only http(s) links are allowed and markup is stripped.
+- Feed content and the web pages behind links are untrusted. Only http(s) links are allowed and markup is stripped.
 - Green and red always come with an arrow or a +/- sign, so color is never the only signal.
 
 ## Look
