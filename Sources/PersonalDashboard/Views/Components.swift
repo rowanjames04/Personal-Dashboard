@@ -15,8 +15,9 @@ extension Quote {
     }
 
     func format(_ value: Double) -> String {
-        // Extra decimals only for stocks that trade under $1.
-        let digits = abs(price) < 1 && value != 0 ? 4 : 2
+        // Up to four decimals for stocks that trade under $1, but no trailing zeros past two:
+        // $0.10, $0.105, $0.1234.
+        let digits = abs(price) < 1 && value != 0 ? 2...4 : 2...2
         guard !isIndex, let currency, currency.count == 3, currency == currency.uppercased() else {
             return value.formatted(.number.precision(.fractionLength(digits)))
         }
