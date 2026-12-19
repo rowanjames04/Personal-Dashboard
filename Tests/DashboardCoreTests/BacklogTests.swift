@@ -49,6 +49,19 @@ import Testing
         #expect(FinishedSort.creator.sorted(games).map(\.title) == ["Elden Ring", "Hades"])
     }
 
+    @Test func keepsYearOnlyFinishes() throws {
+        defer { try? FileManager.default.removeItem(at: folder) }
+        let year = BacklogItem.start(ofYear: 2019)
+        let items = [BacklogItem(title: "Hades", kind: .game, finished: year, finishedYearOnly: true),
+                     BacklogItem(title: "Dune", kind: .book, finished: year)]
+        try store.save(items)
+        #expect(try store.load() == items)
+        #expect(items[0].finishedText == "2019")
+        #expect(items[1].finishedText != "2019")
+        // Entries saved before this have no such field.
+        #expect(try String(contentsOf: store.file, encoding: .utf8).components(separatedBy: "finishedYearOnly").count == 2)
+    }
+
     @Test func keepsAFileItCannotRead() throws {
         defer { try? FileManager.default.removeItem(at: folder) }
         try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)

@@ -64,10 +64,11 @@ final class Backlog {
         if let problem, error == nil { error = problem }
     }
 
-    /// Pass nil to move it back to the list.
-    func setFinished(_ item: BacklogItem, on date: Date?) {
+    /// Pass nil to move it back to the list. With `yearOnly`, only the date's year counts.
+    func setFinished(_ item: BacklogItem, on date: Date?, yearOnly: Bool = false) {
         var item = item
-        item.finished = date
+        item.finished = date.map { yearOnly ? BacklogItem.start(ofYear: Calendar.current.component(.year, from: $0)) : $0 }
+        item.finishedYearOnly = date != nil && yearOnly ? true : nil
         update(item)
     }
 

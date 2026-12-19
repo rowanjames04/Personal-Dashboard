@@ -18,8 +18,11 @@ public struct BacklogItem: Codable, Identifiable, Equatable, Sendable {
     public var kind: Kind
     public let added: Date
     public var finished: Date?
+    /// True when only the year it was finished is known. `finished` is then 1 January of that
+    /// year. Left out of the file otherwise, so older files load as they are.
+    public var finishedYearOnly: Bool?
 
-    public init(id: UUID = UUID(), title: String, creator: String = "", cover: String? = nil, kind: Kind, added: Date = .now, finished: Date? = nil) {
+    public init(id: UUID = UUID(), title: String, creator: String = "", cover: String? = nil, kind: Kind, added: Date = .now, finished: Date? = nil, finishedYearOnly: Bool? = nil) {
         self.id = id
         self.title = title
         self.creator = creator
@@ -27,6 +30,18 @@ public struct BacklogItem: Codable, Identifiable, Equatable, Sendable {
         self.kind = kind
         self.added = added
         self.finished = finished
+        self.finishedYearOnly = finishedYearOnly
+    }
+
+    /// "15 Dec 2026", or "2021" when only the year is known.
+    public var finishedText: String? {
+        guard let finished else { return nil }
+        return finishedYearOnly == true ? finished.formatted(.dateTime.year()) : finished.formatted(.dateTime.day().month(.abbreviated).year())
+    }
+
+    /// Midday on 1 January, so the year reads the same in any time zone near this one.
+    public static func start(ofYear year: Int, calendar: Calendar = .current) -> Date {
+        calendar.date(from: DateComponents(year: year, month: 1, day: 1, hour: 12)) ?? .now
     }
 }
 

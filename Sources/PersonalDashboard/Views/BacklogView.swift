@@ -390,9 +390,9 @@ private struct EntryRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).sans(15, .medium).foregroundStyle(Theme.ink)
                 if !item.creator.isEmpty { Text(item.creator).sans(13).foregroundStyle(Theme.muted) }
-                if let finished = item.finished {
+                if let finished = item.finishedText {
                     Button { askingDate = true } label: {
-                        Label("Finished \(finished.formatted(.dateTime.day().month(.abbreviated).year()))", systemImage: "checkmark")
+                        Label("Finished \(finished)", systemImage: "checkmark")
                             .sans(12, .medium)
                             .foregroundStyle(Theme.greenText)
                     }
@@ -430,27 +430,36 @@ private struct FinishDate: View {
     let item: BacklogItem
     let close: () -> Void
     @State private var date: Date
+    /// For something finished long enough ago that only the year is remembered.
+    @State private var yearOnly: Bool
+    private let thisYear = Calendar.current.component(.year, from: .now)
 
     init(item: BacklogItem, close: @escaping () -> Void) {
         self.item = item
         self.close = close
         _date = State(initialValue: item.finished ?? .now)
+        _yearOnly = State(initialValue: item.finishedYearOnly == true)
     }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text(item.finished == nil ? "When did you finish it?" : "Finished on").sans(15, .medium).foregroundStyle(Theme.ink)
             Text(item.title).sans(13).foregroundStyle(Theme.muted).lineLimit(2)
-            DatePicker("Finished on", selection: $date, in: ...Date.now, displayedComponents: .date)
-                .datePickerStyle(.graphical)
-                .labelsHidden()
-                .tint(Theme.green)
+            PillPicker(options: [false, true], selection: $yearOnly) { $0 ? "Just the year" : "Date" }
+            if yearOnly {
+                yearPicker
+            } else {
+                DatePicker("Finished on", selection: $date, in: ...Date.now, displayedComponents: .date)
+                    .datePickerStyle(.graphical)
+                    .labelsHidden()
+                    .tint(Theme.green)
+            }
             HStack {
-                Button("Today") { date = .now }.buttonStyle(PillButton())
+                Button(yearOnly ? "This year" : "Today") { date = .now }.buttonStyle(PillButton())
                 Spacer()
                 Button("Cancel", action: close).buttonStyle(PillButton()).keyboardShortcut(.cancelAction)
                 Button(item.finished == nil ? "Finished" : "Save") {
-                    model.backlog.setFinished(item, on: date)
+                    model.backlog.setFinished(item, on: date, yearOnly: yearOnly)
                     close()
                 }
                 .buttonStyle(PillButton(kind: .ink))
@@ -460,6 +469,33 @@ private struct FinishDate: View {
         .padding(18)
         .frame(width: 290)
         .background(Theme.paper)
+    }
+
+    private var year: Int { Calendar.current.component(.year, from: date) }
+
+    private var yearPicker: some View {
+        HStack {
+            step("chevron.left", by: -1, enabled: year > 1950, label: "Year before")
+            Spacer()
+            Text(String(year)).serif(40).foregroundStyle(Theme.ink).monospacedDigit()
+            Spacer()
+            step("chevron.right", by: 1, enabled: year < thisYear, label: "Year after")
+        }
+        .padding(.vertical, 18)
+        .padding(.horizontal, 6)
+        .background(Theme.panel, in: .rect(cornerRadius: 12))
+    }
+
+    private func step(_ symbol: String, by change: Int, enabled: Bool, label: String) -> some View {
+        Button {
+            date = min(Calendar.current.date(byAdding: .year, value: change, to: date) ?? date, .now)
+        } label: {
+            Image(systemName: symbol).font(.system(size: 14, weight: .semibold)).frame(width: 34, height: 34).contentShape(.rect)
+        }
+        .buttonStyle(.plain)
+        .foregroundStyle(enabled ? Theme.ink : Theme.muted.opacity(0.4))
+        .disabled(!enabled)
+        .accessibilityLabel(label)
     }
 }
 
