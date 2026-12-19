@@ -4,8 +4,12 @@ import SwiftUI
 import UniformTypeIdentifiers
 
 struct BacklogView: View {
+    enum Tab: Hashable { case upNext, add, finished }
+
     @Environment(AppModel.self) private var model
-    @State private var showingFinished = false
+    @State private var tab = Tab.upNext
+    /// The kind the add box is set to, kept between visits.
+    @AppStorage("backlogAddKind") private var addKind = BacklogItem.Kind.book
 
     var body: some View {
         let backlog = model.backlog
@@ -26,15 +30,31 @@ struct BacklogView: View {
                     .help("Show the saved list and covers in Finder")
                     .padding(.leading, 12)
                     Spacer()
-                    PillPicker(options: [false, true], selection: $showingFinished) { $0 ? "Finished \(finished)" : "Up next" }
+                    PillPicker(options: [.upNext, .add, .finished], selection: $tab) {
+                        switch $0 {
+                        case .upNext: "Up next"
+                        case .add: "Add"
+                        case .finished: "Finished \(finished)"
+                        }
+                    }
                 }
                 if let error = backlog.error { Notice(text: error) }
-                HStack(alignment: .top, spacing: 20) {
-                    ForEach(BacklogItem.Kind.shelves, id: \.self) { Shelf(kind: $0, finished: showingFinished) }
+                switch tab {
+                case .add:
+                    AddPanel(kind: $addKind)
+                case .upNext, .finished:
+                    LazyVGrid(columns: [GridItem(.adaptive(minimum: 340), spacing: 20, alignment: .top)], alignment: .leading, spacing: 20) {
+                        ForEach(BacklogItem.Kind.shelves, id: \.self) { kind in
+                            Shelf(kind: kind, finished: tab == .finished) {
+                                addKind = kind
+                                tab = .add
+                            }
+                        }
+                    }
                 }
             }
             .padding(28)
-            .frame(maxWidth: 1200)
+            .frame(maxWidth: 1240)
             .frame(maxWidth: .infinity)
         }
         .overlay(alignment: .bottom) { if let deleted = backlog.lastDeleted { undoBar(deleted.item) } }
@@ -58,18 +78,50 @@ struct BacklogView: View {
     }
 }
 
+/// The one box for adding anything, beside what was added last.
+private struct AddPanel: View {
+    @Environment(AppModel.self) private var model
+    @Binding var kind: BacklogItem.Kind
+
+    var body: some View {
+        let recent = model.backlog.items.sorted { $0.added > $1.added }.prefix(8)
+        HStack(alignment: .top, spacing: 20) {
+            VStack(alignment: .leading, spacing: 16) {
+                Text("Add to your backlog").serif(26).foregroundStyle(Theme.ink)
+                EntryForm(item: BacklogItem(title: "", kind: kind), isNew: true, kindChoice: $kind) { model.backlog.add($0, cover: $1) }
+                    .disabled(!model.backlog.canEdit)
+                Text("Type a name and use Auto-fill to find the rest, or fill it in yourself. Drop a picture on the cover to use your own.")
+                    .sans(13).foregroundStyle(Theme.muted)
+            }
+            .panel(20)
+            .frame(maxWidth: .infinity)
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Recently added").serif(26).foregroundStyle(Theme.ink)
+                if recent.isEmpty {
+                    Text("Nothing yet.").sans(14).foregroundStyle(Theme.muted).padding(.vertical, 24)
+                } else {
+                    EntryList(items: Array(recent), showsKind: true)
+                }
+            }
+            .panel(20)
+            .frame(width: 380)
+        }
+    }
+}
+
 /// All the books, games or shows: the ones still to do, or the finished ones.
 private struct Shelf: View {
     @Environment(AppModel.self) private var model
     let kind: BacklogItem.Kind
     let finished: Bool
-    @State private var editing: UUID?
+    let add: () -> Void
     /// Saved for each kind apart, since a game has no author.
     @AppStorage private var sort: FinishedSort
 
-    init(kind: BacklogItem.Kind, finished: Bool) {
+    init(kind: BacklogItem.Kind, finished: Bool, add: @escaping () -> Void) {
         self.kind = kind
         self.finished = finished
+        self.add = add
         _sort = AppStorage(wrappedValue: .newest, "finishedSort." + kind.rawValue)
     }
 
@@ -94,21 +146,34 @@ private struct Shelf: View {
                     }
                     .padding(.leading, 8)
                 }
+                if !finished {
+                    Button(action: add) {
+                        Image(systemName: "plus").font(.system(size: 12, weight: .semibold)).frame(width: 28, height: 28)
+                            .overlay { Circle().strokeBorder(Theme.line) }
+                            .contentShape(.circle)
+                    }
+                    .buttonStyle(.plain)
+                    .foregroundStyle(Theme.ink)
+                    .help("Add a \(kind.singular)")
+                    .accessibilityLabel("Add a \(kind.singular)")
+                    .padding(.leading, 6)
+                }
             }
             if finished {
                 if done.isEmpty {
                     empty("No finished \(kind.plural) yet. Tick one off and it lands here.")
                 } else {
-                    rows(done)
+                    EntryList(items: done)
                 }
-            } else {
-                EntryForm(item: BacklogItem(title: "", kind: kind), isNew: true) { model.backlog.add($0, cover: $1) }
-                    .disabled(!model.backlog.canEdit)
-                if waiting.isEmpty {
+            } else if waiting.isEmpty {
+                VStack(spacing: 12) {
                     empty(items.isEmpty ? "No \(kind.plural) yet. Add one you want to \(kind.verb)." : "All done here.")
-                } else {
-                    rows(waiting)
+                    Button("Add a \(kind.singular)", action: add).buttonStyle(PillButton())
                 }
+                .frame(maxWidth: .infinity)
+                .padding(.bottom, 16)
+            } else {
+                EntryList(items: waiting)
             }
         }
         .panel(20)
@@ -121,10 +186,18 @@ private struct Shelf: View {
             .foregroundStyle(Theme.muted)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
-            .padding(.vertical, 24)
+            .padding(.top, 24)
     }
+}
 
-    private func rows(_ items: [BacklogItem]) -> some View {
+/// Rows that open into the edit box in place.
+private struct EntryList: View {
+    @Environment(AppModel.self) private var model
+    let items: [BacklogItem]
+    var showsKind = false
+    @State private var editing: UUID?
+
+    var body: some View {
         VStack(spacing: 0) {
             ForEach(items) { item in
                 if editing == item.id {
@@ -134,7 +207,7 @@ private struct Shelf: View {
                     }
                     .padding(.vertical, 10)
                 } else {
-                    EntryRow(item: item) { editing = item.id }
+                    EntryRow(item: item, showsKind: showsKind) { editing = item.id }
                 }
                 if item != items.last { Rule() }
             }
@@ -147,6 +220,8 @@ private struct EntryForm: View {
     @Environment(AppModel.self) private var model
     @State var item: BacklogItem
     let isNew: Bool
+    /// Set when the box can add any kind. It follows this as it changes.
+    var kindChoice: Binding<BacklogItem.Kind>? = nil
     var cancel: () -> Void = {}
     let save: (BacklogItem, Data?) -> Void
 
@@ -166,6 +241,10 @@ private struct EntryForm: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
+            if let kindChoice {
+                PillPicker(options: BacklogItem.Kind.shelves, selection: kindChoice) { $0.singular.capitalized }
+                    .onChange(of: kindChoice.wrappedValue) { _, kind in switchKind(to: kind) }
+            }
             HStack(alignment: .top, spacing: 14) {
                 coverButton
                 VStack(spacing: 10) {
@@ -204,7 +283,7 @@ private struct EntryForm: View {
     private var coverButton: some View {
         VStack(spacing: 6) {
             Button { choosingFile = true } label: {
-                CoverImage(url: model.backlog.coverURL(item), data: cover, kind: item.kind, width: 84)
+                CoverImage(url: model.backlog.coverURL(item), data: cover, kind: item.kind, width: kindChoice == nil ? 84 : 112)
                     .overlay(alignment: .bottom) {
                         if cover == nil, item.cover == nil {
                             Text("Add cover").sans(11, .medium).foregroundStyle(Theme.muted).padding(.bottom, 12)
@@ -244,6 +323,20 @@ private struct EntryForm: View {
             Text("From \(item.kind.sources)").sans(11).foregroundStyle(Theme.muted)
         }
         .disabled(busy)
+    }
+
+    /// Keeps what's typed, but a match or cover found for the last kind is wrong for this one.
+    private func switchKind(to kind: BacklogItem.Kind) {
+        work?.cancel()
+        busy = false
+        item.kind = kind
+        matches = []
+        chosen = nil
+        message = nil
+        if !coverIsOwn {
+            cover = nil
+            item.cover = nil
+        }
     }
 
     private func search() {
@@ -319,7 +412,7 @@ private struct EntryForm: View {
         coverIsOwn = false
         matches = []
         chosen = nil
-        message = nil
+        message = "Added “\(item.title)” to \(item.kind.title)."
         titleFocused = true
     }
 }
@@ -362,6 +455,7 @@ private struct MatchCard: View {
 private struct EntryRow: View {
     @Environment(AppModel.self) private var model
     let item: BacklogItem
+    var showsKind = false
     let edit: () -> Void
     @State private var askingDate = false
 
@@ -382,6 +476,9 @@ private struct EntryRow: View {
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).sans(15, .medium).foregroundStyle(Theme.ink)
                 if !item.creator.isEmpty { Text(item.creator).sans(13).foregroundStyle(Theme.muted) }
+                if showsKind, item.finished == nil {
+                    Label(item.kind.singular.capitalized, systemImage: item.kind.symbol).sans(12).foregroundStyle(Theme.muted)
+                }
                 if let finished = item.finishedText {
                     Button { askingDate = true } label: {
                         Label("Finished \(finished)", systemImage: "checkmark")

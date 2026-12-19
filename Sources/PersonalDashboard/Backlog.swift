@@ -6,6 +6,7 @@ extension BacklogItem.Kind {
     /// In the order they're shown.
     static let shelves: [Self] = [.book, .game, .show]
     var title: String { plural.capitalized }
+    var singular: String { rawValue }
     var plural: String {
         switch self {
         case .book: "books"
