@@ -467,7 +467,7 @@ private struct FinishDate: View {
             }
         }
         .padding(18)
-        .frame(width: 290)
+        .frame(width: 320)
         .background(Theme.paper)
     }
 

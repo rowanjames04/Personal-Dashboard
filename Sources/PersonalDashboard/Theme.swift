@@ -76,6 +76,8 @@ struct PillButton: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
             .sans(13, .medium)
+            .lineLimit(1)
+            .fixedSize() // A pill never wraps its label.
             .foregroundStyle(kind == .primary ? .white : kind == .ink ? Theme.paper : Theme.ink)
             .padding(.horizontal, 16)
             .frame(height: 32)
