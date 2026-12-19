@@ -9,10 +9,31 @@ enum Dropped: Sendable {
     case image(Data, UTType)
     case link(URL)
     case text(String)
+    /// A block dragged from one of the user's collections.
+    case block(UUID)
 }
 
 enum Drops {
-    static let types: [UTType] = [.fileURL, .image, .url, .plainText]
+    /// Only this app reads it, to tell its own blocks from things dragged in.
+    static let blockType = UTType(importedAs: "com.rowanjames.personal-dashboard.block")
+    static let types: [UTType] = [blockType, .fileURL, .image, .url, .plainText]
+
+    /// What a block offers when dragged: its file, link or text for other apps, and itself for this one.
+    @MainActor static func provider(for block: Block, file: URL?) -> NSItemProvider {
+        let provider: NSItemProvider
+        switch block.kind {
+        case .image, .file: provider = file.flatMap(NSItemProvider.init(contentsOf:)) ?? NSItemProvider()
+        case .link: provider = block.url.map { NSItemProvider(object: $0 as NSURL) } ?? NSItemProvider()
+        case .text: provider = NSItemProvider(object: block.text as NSString)
+        }
+        let id = Data(block.id.uuidString.utf8)
+        provider.registerDataRepresentation(forTypeIdentifier: blockType.identifier, visibility: .ownProcess) { done in
+            done(id, nil)
+            return nil
+        }
+        provider.suggestedName = block.title.isEmpty ? nil : block.title
+        return provider
+    }
 
     /// Everything in a drop, in order. Folders and links that aren't web pages are left out.
     @MainActor static func load(_ providers: [NSItemProvider]) async -> [Dropped] {
@@ -24,6 +45,10 @@ enum Drops {
     }
 
     @MainActor private static func load(_ provider: NSItemProvider) async -> Dropped? {
+        if provider.hasItemConformingToTypeIdentifier(blockType.identifier),
+           let data = await data(provider, blockType.identifier), let id = UUID(uuidString: String(decoding: data, as: UTF8.self)) {
+            return .block(id)
+        }
         if provider.hasItemConformingToTypeIdentifier(UTType.fileURL.identifier),
            let data = await data(provider, UTType.fileURL.identifier),
            let url = URL(dataRepresentation: data, relativeTo: nil), url.isFileURL {
@@ -74,7 +99,7 @@ enum Drops {
             case .file(let url): data = try? Data(contentsOf: url)
             case .image(let image, _): data = image
             case .link(let url): data = try? await MediaLookup().cover(at: url)
-            case .text: data = nil
+            case .text, .block: data = nil
             }
             if let data, let small = BacklogStore.shrink(data) { return small }
         }

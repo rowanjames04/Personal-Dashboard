@@ -163,6 +163,50 @@ struct SectionTitle: View {
     }
 }
 
+/// "Documents › Dashboard", which shows the folder in Finder.
+struct FolderLink: View {
+    let folder: URL
+    let help: String
+
+    var body: some View {
+        Button {
+            NSWorkspace.shared.activateFileViewerSelecting([folder])
+        } label: {
+            Label(folder.path.replacingOccurrences(of: NSHomeDirectory() + "/", with: "").replacingOccurrences(of: "/", with: " › "),
+                  systemImage: "folder")
+        }
+        .buttonStyle(.plain)
+        .sans(13)
+        .foregroundStyle(Theme.muted)
+        .help(help)
+    }
+}
+
+/// Says what was just deleted, with a way to bring it back for a few seconds.
+struct UndoBar: View {
+    let text: String
+    let id: UUID
+    let undo: () -> Void
+    let expire: () -> Void
+
+    var body: some View {
+        HStack(spacing: 16) {
+            Text(text).lineLimit(1)
+            Button("Undo", action: undo).buttonStyle(.plain).underline()
+        }
+        .sans(13, .medium)
+        .foregroundStyle(Theme.paper)
+        .padding(.horizontal, 18)
+        .frame(height: 40)
+        .background(Theme.ink, in: .capsule)
+        .padding(24)
+        .task(id: id) {
+            try? await Task.sleep(for: .seconds(8))
+            if !Task.isCancelled { expire() }
+        }
+    }
+}
+
 struct Notice: View {
     let text: String
     var body: some View {

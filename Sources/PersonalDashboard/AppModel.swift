@@ -3,10 +3,10 @@ import DashboardCore
 import Observation
 
 enum Page: String, CaseIterable, Identifiable {
-    case overview = "Overview", stocks = "Stocks", news = "News", backlog = "Backlog", settings = "Settings"
+    case overview = "Overview", stocks = "Stocks", news = "News", backlog = "Backlog", collections = "Collections", settings = "Settings"
     var id: String { rawValue }
     /// The pages in the tab strip. Settings opens from the cog beside them instead.
-    static let tabs: [Page] = [.overview, .stocks, .news, .backlog]
+    static let tabs: [Page] = [.overview, .stocks, .news, .backlog, .collections]
 }
 
 /// The blocks of the Overview, which the user can reorder and hide. The raw values are saved.
@@ -72,6 +72,9 @@ final class AppModel {
     var refreshSeconds: Int { didSet { defaults.set(refreshSeconds, forKey: "refreshSeconds") } }
 
     let backlog = Backlog()
+    let collections = Collections()
+    /// The collection open on Collections. Nil shows them all.
+    var openChannel: UUID?
 
     // News
     private(set) var disabledSources: Set<String> { didSet { defaults.set(Array(disabledSources), forKey: "disabledSources") } }

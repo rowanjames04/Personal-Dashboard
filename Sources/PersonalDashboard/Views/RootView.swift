@@ -14,6 +14,7 @@ struct RootView: View {
                 case .stocks: StocksView()
                 case .news: NewsView()
                 case .backlog: BacklogView()
+                case .collections: CollectionsView()
                 case .settings: SettingsView()
                 }
             }
@@ -85,7 +86,7 @@ private struct PageTab: View {
             Text(page.rawValue)
                 .sans(13, .medium)
                 .foregroundStyle(active ? Theme.ink : Theme.muted)
-                .frame(width: 112, height: TabStrip.height - 6)
+                .frame(width: 100, height: TabStrip.height - 6)
                 .background {
                     if active {
                         TabShape().fill(Theme.paper)

@@ -2,6 +2,18 @@ import DashboardCore
 import Foundation
 import Observation
 
+/// Where the user's own data lives: Documents › Dashboard, where it's easy to find and back up
+/// if anything happens to the app. It isn't named "Personal Dashboard", so Spotlight never opens
+/// it in place of the app. `swift run` has no bundle identifier and keeps its own, away from the real one.
+enum DashboardFolder {
+    nonisolated static var url: URL {
+        guard Bundle.main.bundleIdentifier != nil else {
+            return URL.applicationSupportDirectory.appending(path: "com.rowanjames.personal-dashboard.dev")
+        }
+        return URL.documentsDirectory.appending(path: "Dashboard")
+    }
+}
+
 extension BacklogItem.Kind {
     /// In the order they're shown.
     static let shelves: [Self] = [.book, .game, .show]
@@ -68,15 +80,7 @@ final class Backlog {
         }
     }
 
-    /// Documents › Dashboard, where it's easy to find and back up if anything happens to the app.
-    /// It isn't named "Personal Dashboard", so Spotlight never opens it in place of the app.
-    /// `swift run` has no bundle identifier and keeps its own list, away from the real one.
-    nonisolated static var defaultFile: URL {
-        guard Bundle.main.bundleIdentifier != nil else {
-            return URL.applicationSupportDirectory.appending(path: "com.rowanjames.personal-dashboard.dev").appending(path: "backlog.json")
-        }
-        return URL.documentsDirectory.appending(path: "Dashboard").appending(path: "backlog.json")
-    }
+    nonisolated static var defaultFile: URL { DashboardFolder.url.appending(path: "backlog.json") }
 
     func coverURL(_ item: BacklogItem) -> URL? { item.cover.map(store.coverURL) }
 

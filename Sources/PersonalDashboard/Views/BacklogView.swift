@@ -18,17 +18,7 @@ struct BacklogView: View {
             VStack(alignment: .leading, spacing: 24) {
                 HStack(alignment: .firstTextBaseline) {
                     Text("Backlog").serif(36).foregroundStyle(Theme.ink)
-                    Button {
-                        NSWorkspace.shared.activateFileViewerSelecting([backlog.folder])
-                    } label: {
-                        Label(backlog.folder.path.replacingOccurrences(of: NSHomeDirectory() + "/", with: "").replacingOccurrences(of: "/", with: " › "),
-                              systemImage: "folder")
-                    }
-                    .buttonStyle(.plain)
-                    .sans(13)
-                    .foregroundStyle(Theme.muted)
-                    .help("Show the saved list and covers in Finder")
-                    .padding(.leading, 12)
+                    FolderLink(folder: backlog.folder, help: "Show the saved list and covers in Finder").padding(.leading, 12)
                     Spacer()
                     PillPicker(options: [.upNext, .add, .finished], selection: $tab) {
                         switch $0 {
@@ -57,23 +47,10 @@ struct BacklogView: View {
             .frame(maxWidth: 1240)
             .frame(maxWidth: .infinity)
         }
-        .overlay(alignment: .bottom) { if let deleted = backlog.lastDeleted { undoBar(deleted.item) } }
-    }
-
-    private func undoBar(_ item: BacklogItem) -> some View {
-        HStack(spacing: 16) {
-            Text("Deleted “\(item.title)”").lineLimit(1)
-            Button("Undo") { model.backlog.undoDelete() }.buttonStyle(.plain).underline()
-        }
-        .sans(13, .medium)
-        .foregroundStyle(Theme.paper)
-        .padding(.horizontal, 18)
-        .frame(height: 40)
-        .background(Theme.ink, in: .capsule)
-        .padding(24)
-        .task(id: item.id) {
-            try? await Task.sleep(for: .seconds(8))
-            if !Task.isCancelled { model.backlog.forgetDeleted() }
+        .overlay(alignment: .bottom) {
+            if let deleted = backlog.lastDeleted {
+                UndoBar(text: "Deleted “\(deleted.item.title)”", id: deleted.item.id, undo: backlog.undoDelete, expire: backlog.forgetDeleted)
+            }
         }
     }
 }
