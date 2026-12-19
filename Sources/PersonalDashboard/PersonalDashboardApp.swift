@@ -27,7 +27,7 @@ struct PersonalDashboardApp: App {
             CommandGroup(after: .toolbar) {
                 Button("Refresh") { model.refreshAll() }.keyboardShortcut("r")
                 Divider()
-                ForEach(Array(Page.allCases.enumerated()), id: \.element) { index, page in
+                ForEach(Array(Page.tabs.enumerated()), id: \.element) { index, page in
                     Button(page.rawValue) { model.page = page }
                         .keyboardShortcut(KeyEquivalent(Character("\(index + 1)")))
                 }

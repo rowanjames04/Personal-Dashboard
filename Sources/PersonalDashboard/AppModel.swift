@@ -5,6 +5,8 @@ import Observation
 enum Page: String, CaseIterable, Identifiable {
     case overview = "Overview", stocks = "Stocks", news = "News", backlog = "Backlog", settings = "Settings"
     var id: String { rawValue }
+    /// The pages in the tab strip. Settings opens from the cog beside them instead.
+    static let tabs: [Page] = [.overview, .stocks, .news, .backlog]
 }
 
 /// The blocks of the Overview, which the user can reorder and hide. The raw values are saved.

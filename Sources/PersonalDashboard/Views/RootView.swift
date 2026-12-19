@@ -33,15 +33,28 @@ struct TabStrip: View {
     static let height: CGFloat = 52
 
     @Environment(AppModel.self) private var model
+    /// Where the cog goes back to when it closes Settings.
+    @State private var lastTab: Page = .overview
 
     var body: some View {
         HStack(alignment: .bottom, spacing: 2) {
-            ForEach(Page.allCases) { page in
+            ForEach(Page.tabs) { page in
                 PageTab(page: page, active: model.page == page) { model.page = page }
             }
             Spacer()
             HStack(spacing: 10) {
                 MarketStatus()
+                let inSettings = model.page == .settings
+                Button { model.page = inSettings ? lastTab : .settings } label: {
+                    Image(systemName: "gearshape").font(.system(size: 13, weight: .medium)).frame(width: 26, height: 26)
+                        .background(inSettings ? Theme.paper : .clear, in: .circle)
+                        .contentShape(.circle)
+                }
+                .buttonStyle(.plain)
+                .foregroundStyle(inSettings ? Theme.green : Theme.ink)
+                .help(inSettings ? "Close Settings" : "Settings (⌘,)")
+                .accessibilityLabel("Settings")
+                .accessibilityAddTraits(inSettings ? .isSelected : [])
                 Button { model.refreshAll() } label: {
                     Image(systemName: "arrow.clockwise").font(.system(size: 12, weight: .medium)).frame(width: 26, height: 26).contentShape(.rect)
                 }
@@ -57,6 +70,7 @@ struct TabStrip: View {
         .frame(height: Self.height, alignment: .bottom)
         .background(WindowDragArea())
         .background(Theme.strip)
+        .onChange(of: model.page, initial: true) { if model.page != .settings { lastTab = model.page } }
     }
 }
 
