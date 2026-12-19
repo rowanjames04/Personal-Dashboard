@@ -15,6 +15,13 @@ public struct Release: Identifiable, Sendable {
 /// newest entry matches VERSION.
 public enum Changelog {
     public static let releases: [Release] = [
+        Release(version: "0.10.0", date: "2026-12-19", changes: [
+            "A Collections tab, in the spirit of Are.na: gather pictures, links, notes and files, and keep one thing in several collections.",
+            "Shows join the backlog, with Auto-fill for the creator and poster, and finishing on a date or just a year.",
+            "The backlog has an Add tab with one box for books, games and shows. Up next is just your lists.",
+            "Drop pictures on a cover, or anything into a collection, from Finder, the Dock or a browser.",
+            "Version history, at the top of Settings.",
+        ]),
         Release(version: "0.9.8", date: "2026-12-19", changes: [
             "Prices under $1 drop trailing zeros, so $0.10 no longer reads $0.1000.",
             "The top story is a plain card with its picture beside the headline, in place of the gradient.",
