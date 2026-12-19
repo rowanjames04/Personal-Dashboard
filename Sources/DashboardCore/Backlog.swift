@@ -77,36 +77,53 @@ public enum FinishedSort: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
+/// A saved file that couldn't be read. It's moved aside, never overwritten, and kept here.
+public struct UnreadableFile: LocalizedError {
+    public let keptAt: URL
+    /// What the file held, as "list" or "collections".
+    public var what = "list"
+    public var errorDescription: String? {
+        "Your saved \(what) couldn’t be read, so this starts empty. The old file is kept at \(keptAt.path)."
+    }
+}
+
+/// Reads and writes the user's own files, which are the only copy.
+enum SavedJSON {
+    /// Nil when there's no file yet. A file that can't be read is set aside, so saving can't replace it.
+    static func load<T: Decodable>(_ type: T.Type, from file: URL, what: String) throws -> T? {
+        guard FileManager.default.fileExists(atPath: file.path) else { return nil }
+        let data = try Data(contentsOf: file)
+        do {
+            return try JSONDecoder().decode(T.self, from: data)
+        } catch {
+            let kept = file.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date.now.timeIntervalSince1970)).json")
+            try FileManager.default.moveItem(at: file, to: kept)
+            throw UnreadableFile(keptAt: kept, what: what)
+        }
+    }
+
+    static func save<T: Encodable>(_ value: T, to file: URL) throws {
+        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
+        try encoder.encode(value).write(to: file, options: .atomic)
+    }
+}
+
 /// Keeps the backlog in a JSON file. It's the only copy, so a file that can't be read is set
 /// aside and never overwritten.
 public struct BacklogStore: Sendable {
-    public struct Unreadable: LocalizedError {
-        public let keptAt: URL
-        public var errorDescription: String? {
-            "Your saved list couldn’t be read, so this one starts empty. The old file is kept at \(keptAt.path)."
-        }
-    }
+    public typealias Unreadable = UnreadableFile
 
     public let file: URL
     public init(file: URL) { self.file = file }
 
     public func load() throws -> [BacklogItem] {
-        guard FileManager.default.fileExists(atPath: file.path) else { return [] }
-        let data = try Data(contentsOf: file)
-        do {
-            return try JSONDecoder().decode([BacklogItem].self, from: data)
-        } catch {
-            let kept = file.deletingPathExtension().appendingPathExtension("unreadable-\(Int(Date.now.timeIntervalSince1970)).json")
-            try FileManager.default.moveItem(at: file, to: kept)
-            throw Unreadable(keptAt: kept)
-        }
+        try SavedJSON.load([BacklogItem].self, from: file, what: "list") ?? []
     }
 
     public func save(_ items: [BacklogItem]) throws {
-        try FileManager.default.createDirectory(at: file.deletingLastPathComponent(), withIntermediateDirectories: true)
-        let encoder = JSONEncoder()
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        try encoder.encode(items).write(to: file, options: .atomic)
+        try SavedJSON.save(items, to: file)
     }
 
     // MARK: Covers
