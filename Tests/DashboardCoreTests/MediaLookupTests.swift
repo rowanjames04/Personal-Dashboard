@@ -77,4 +77,34 @@ import Testing
         #expect(MediaLookup.key("Call of Duty®: Infinite Warfare") == MediaLookup.key("Call Of Duty Infinite Warfare"))
         #expect(MediaLookup.key("Pokémon Emerald") == MediaLookup.key("pokemon emerald"))
     }
+
+    private func tvmaze(_ shows: [(Int, String, String)]) throws -> Data {
+        try JSONSerialization.data(withJSONObject: shows.map { id, name, premiered in
+            ["score": 1, "show": ["id": id, "name": name, "premiered": premiered, "network": ["name": "AMC"],
+                                  "image": ["medium": "https://static.tvmaze.com/m.jpg", "original": "https://static.tvmaze.com/o.jpg"]]]
+        })
+    }
+
+    @Test func fillsShowsOnlyWhenOneHasTheName() throws {
+        let one = try MediaLookup.shows(from: tvmaze([(27845, "Breaking Bad: Original Minisodes", "2009-02-17"), (169, "Breaking Bad", "2008-01-20")]), title: "breaking bad")
+        #expect(one.best?.id == "tvmaze-169")
+        #expect(one.best?.year == 2008)
+        #expect(one.best?.detail == "AMC")
+        #expect(one.best?.coverURL?.absoluteString == "https://static.tvmaze.com/o.jpg")
+        #expect(one.matches.map(\.title) == ["Breaking Bad", "Breaking Bad: Original Minisodes"])
+        // A remake shares the name, so the user picks.
+        let two = try MediaLookup.shows(from: tvmaze([(37336, "Shōgun", "2024-02-27"), (10460, "Shōgun", "1980-09-15")]), title: "Shogun")
+        #expect(two.best == nil)
+        #expect(two.matches.count == 2)
+    }
+
+    @Test func readsShowCreators() throws {
+        let crew = try JSONSerialization.data(withJSONObject: [
+            ["type": "Executive Producer", "person": ["name": "Mark Johnson"]],
+            ["type": "Creator", "person": ["name": "Vince Gilligan"]],
+            ["type": "Creator", "person": ["name": "Vince Gilligan"]],
+        ])
+        #expect(MediaLookup.creators(crew) == "Vince Gilligan")
+        #expect(MediaLookup.creators(Data("[]".utf8)) == "")
+    }
 }

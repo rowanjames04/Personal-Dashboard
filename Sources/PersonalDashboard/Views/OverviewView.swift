@@ -56,6 +56,7 @@ struct OverviewView: View {
             else if model.loadingNews { ProgressView().controlSize(.small).frame(maxWidth: .infinity, minHeight: 160) }
         case .books: CoverShelf(kind: .book)
         case .games: CoverShelf(kind: .game)
+        case .shows: CoverShelf(kind: .show)
         }
     }
 
@@ -201,7 +202,7 @@ private struct SectionEditor: View {
     }
 }
 
-/// The next few books or games still to do, as covers.
+/// The next few books, games or shows still to do, as covers.
 private struct CoverShelf: View {
     @Environment(AppModel.self) private var model
     let kind: BacklogItem.Kind
@@ -209,9 +210,9 @@ private struct CoverShelf: View {
     var body: some View {
         let waiting = model.backlog.items.filter { $0.kind == kind && $0.finished == nil }
         VStack(alignment: .leading, spacing: 12) {
-            SectionTitle(title: kind == .book ? "Books to read" : "Games to play") { model.page = .backlog }
+            SectionTitle(title: "\(kind.title) to \(kind.verb)") { model.page = .backlog }
             if waiting.isEmpty {
-                Text(kind == .book ? "No books on your list. Add some on Backlog." : "No games on your list. Add some on Backlog.")
+                Text("No \(kind.plural) on your list. Add some on Backlog.")
                     .sans(14).foregroundStyle(Theme.muted).padding(.vertical, 8)
             } else {
                 ScrollView(.horizontal) {
@@ -240,7 +241,7 @@ private struct ShelfItem: View {
             RoundedRectangle(cornerRadius: 8)
                 .fill(Theme.panel)
                 .overlay {
-                    Image(systemName: item.kind == .game ? "gamecontroller" : "book.closed")
+                    Image(systemName: item.kind.symbol)
                         .font(.system(size: 26)).foregroundStyle(Theme.muted)
                 }
                 .overlay { if let picture { Image(nsImage: picture).resizable().scaledToFill() } }

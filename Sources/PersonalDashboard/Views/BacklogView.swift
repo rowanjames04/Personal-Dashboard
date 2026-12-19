@@ -3,13 +3,6 @@ import DashboardCore
 import SwiftUI
 import UniformTypeIdentifiers
 
-private extension BacklogItem.Kind {
-    var title: String { self == .game ? "Games" : "Books" }
-    var creator: String { self == .game ? "Publisher" : "Author" }
-    var symbol: String { self == .game ? "gamecontroller" : "book.closed" }
-    var sources: String { self == .game ? "Wikipedia and Steam" : "Open Library" }
-}
-
 struct BacklogView: View {
     @Environment(AppModel.self) private var model
     @State private var showingFinished = false
@@ -37,8 +30,7 @@ struct BacklogView: View {
                 }
                 if let error = backlog.error { Notice(text: error) }
                 HStack(alignment: .top, spacing: 20) {
-                    Shelf(kind: .book, finished: showingFinished)
-                    Shelf(kind: .game, finished: showingFinished)
+                    ForEach(BacklogItem.Kind.shelves, id: \.self) { Shelf(kind: $0, finished: showingFinished) }
                 }
             }
             .padding(28)
@@ -66,13 +58,13 @@ struct BacklogView: View {
     }
 }
 
-/// All the books, or all the games: the ones still to do, or the finished ones, newest first.
+/// All the books, games or shows: the ones still to do, or the finished ones.
 private struct Shelf: View {
     @Environment(AppModel.self) private var model
     let kind: BacklogItem.Kind
     let finished: Bool
     @State private var editing: UUID?
-    /// Saved for books and games apart, since a game has no author.
+    /// Saved for each kind apart, since a game has no author.
     @AppStorage private var sort: FinishedSort
 
     init(kind: BacklogItem.Kind, finished: Bool) {
@@ -97,7 +89,7 @@ private struct Shelf: View {
                         case .newest: "Recently finished"
                         case .oldest: "First finished"
                         case .title: "Title A to Z"
-                        case .creator: kind == .book ? "Author A to Z" : "Publisher A to Z"
+                        case .creator: "\(kind.creator) A to Z"
                         }
                     }
                     .padding(.leading, 8)
@@ -105,7 +97,7 @@ private struct Shelf: View {
             }
             if finished {
                 if done.isEmpty {
-                    empty(kind == .game ? "No finished games yet. Tick one off and it lands here." : "No finished books yet. Tick one off and it lands here.")
+                    empty("No finished \(kind.plural) yet. Tick one off and it lands here.")
                 } else {
                     rows(done)
                 }
@@ -113,7 +105,7 @@ private struct Shelf: View {
                 EntryForm(item: BacklogItem(title: "", kind: kind), isNew: true) { model.backlog.add($0, cover: $1) }
                     .disabled(!model.backlog.canEdit)
                 if waiting.isEmpty {
-                    empty(items.isEmpty ? (kind == .game ? "No games yet. Add one you want to play." : "No books yet. Add one you want to read.") : "All done here.")
+                    empty(items.isEmpty ? "No \(kind.plural) yet. Add one you want to \(kind.verb)." : "All done here.")
                 } else {
                     rows(waiting)
                 }
@@ -150,7 +142,7 @@ private struct Shelf: View {
     }
 }
 
-/// The box for adding or changing a game or book.
+/// The box for adding or changing a game, book or show.
 private struct EntryForm: View {
     @Environment(AppModel.self) private var model
     @State var item: BacklogItem

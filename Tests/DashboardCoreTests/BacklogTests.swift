@@ -47,6 +47,9 @@ import Testing
         let games = [BacklogItem(title: "Hades", creator: "Supergiant Games", kind: .game),
                      BacklogItem(title: "Elden Ring", creator: "Bandai Namco Entertainment", kind: .game)]
         #expect(FinishedSort.creator.sorted(games).map(\.title) == ["Elden Ring", "Hades"])
+        let shows = [BacklogItem(title: "Fleabag", creator: "Phoebe Waller-Bridge", kind: .show),
+                     BacklogItem(title: "Breaking Bad", creator: "Vince Gilligan", kind: .show)]
+        #expect(FinishedSort.creator.sorted(shows).map(\.title) == ["Breaking Bad", "Fleabag"])
     }
 
     @Test func keepsYearOnlyFinishes() throws {

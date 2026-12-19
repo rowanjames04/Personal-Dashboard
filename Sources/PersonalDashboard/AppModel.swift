@@ -11,7 +11,7 @@ enum Page: String, CaseIterable, Identifiable {
 
 /// The blocks of the Overview, which the user can reorder and hide. The raw values are saved.
 enum OverviewSection: String, CaseIterable, Identifiable {
-    case stocks, news, books, games
+    case stocks, news, books, games, shows
     var id: String { rawValue }
     var title: String {
         switch self {
@@ -19,6 +19,7 @@ enum OverviewSection: String, CaseIterable, Identifiable {
         case .news: "News"
         case .books: "Books"
         case .games: "Games"
+        case .shows: "Shows"
         }
     }
     var detail: String {
@@ -27,6 +28,7 @@ enum OverviewSection: String, CaseIterable, Identifiable {
         case .news: "Lead story, latest and AI"
         case .books: "Next books to read"
         case .games: "Next games to play"
+        case .shows: "Next shows to watch"
         }
     }
 }

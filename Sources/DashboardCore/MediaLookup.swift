@@ -1,14 +1,16 @@
 import Foundation
 
-/// A game or book found online.
+/// A game, book or show found online.
 public struct MediaMatch: Identifiable, Equatable, Sendable {
     public let id: String
     public let title: String
-    /// The publisher of a game, the author of a book.
+    /// The publisher of a game, the author of a book, the creator of a show.
     public let creator: String
     public let year: Int?
     public let coverURL: URL?
     public let thumbnailURL: URL?
+    /// Anything else that tells two matches apart, like a show's network.
+    public var detail: String? = nil
 }
 
 public struct LookupResult: Equatable, Sendable {
@@ -17,7 +19,7 @@ public struct LookupResult: Equatable, Sendable {
     public let best: MediaMatch?
 }
 
-/// Finds the details of a game or book from its title. None of the sources need a key.
+/// Finds the details of a game, book or show from its title. None of the sources need a key.
 public struct MediaLookup: Sendable {
     private static let shown = 8
     private static let largestCover = 15_000_000
@@ -28,6 +30,7 @@ public struct MediaLookup: Sendable {
         switch kind {
         case .game: try await games(title)
         case .book: try await books(title, author: creator)
+        case .show: try await shows(title)
         }
     }
 
@@ -226,6 +229,67 @@ public struct MediaLookup: Sendable {
         return LookupResult(matches: (exact + rest).prefix(shown).map(match), best: clear ? match(exact[0]) : nil)
     }
 
+    // MARK: Shows
+
+    /// From TVmaze. Many shows share a name, and remakes often do, so it only fills in by itself
+    /// when one show has exactly that name.
+    private func shows(_ title: String) async throws -> LookupResult {
+        let found = try Self.shows(from: try await get(Self.url("https://api.tvmaze.com/search/shows", ["q": title])), title: title)
+        // The creators are listed with the crew, one request per show.
+        let creators = await withTaskGroup(of: (String, String).self) { group in
+            for match in found.matches {
+                guard let id = match.id.split(separator: "-").last else { continue }
+                group.addTask {
+                    let crew = try? await get(Self.url("https://api.tvmaze.com/shows/\(id)/crew", [:]))
+                    return (match.id, crew.map(Self.creators) ?? "")
+                }
+            }
+            return await group.reduce(into: [:]) { $0[$1.0] = $1.1 }
+        }
+        func named(_ match: MediaMatch) -> MediaMatch {
+            MediaMatch(id: match.id, title: match.title, creator: creators[match.id] ?? "", year: match.year,
+                       coverURL: match.coverURL, thumbnailURL: match.thumbnailURL, detail: match.detail)
+        }
+        return LookupResult(matches: found.matches.map(named), best: found.best.map(named))
+    }
+
+    static func shows(from data: Data, title: String) throws -> LookupResult {
+        struct Hit: Decodable {
+            struct Show: Decodable {
+                struct Channel: Decodable { let name: String }
+                struct Image: Decodable { let medium: URL?; let original: URL? }
+                let id: Int
+                let name: String
+                let premiered: String?
+                let network: Channel?
+                let webChannel: Channel?
+                let image: Image?
+            }
+            let show: Show
+        }
+        let found = try JSONDecoder().decode([Hit].self, from: data).map { hit in
+            let show = hit.show
+            return MediaMatch(id: "tvmaze-\(show.id)", title: show.name, creator: "", year: year(in: show.premiered ?? ""),
+                              coverURL: show.image?.original.flatMap(safe), thumbnailURL: (show.image?.medium ?? show.image?.original).flatMap(safe),
+                              detail: (show.network ?? show.webChannel)?.name)
+        }
+        let exact = found.filter { key($0.title) == key(title) }
+        return LookupResult(matches: Array((exact + found.filter { !exact.contains($0) }).prefix(shown)), best: exact.count == 1 ? exact[0] : nil)
+    }
+
+    /// Up to two of the people a show's crew lists as its creators.
+    static func creators(_ crew: Data) -> String {
+        struct Member: Decodable {
+            struct Person: Decodable { let name: String }
+            let type: String
+            let person: Person
+        }
+        var seen = Set<String>()
+        return ((try? JSONDecoder().decode([Member].self, from: crew)) ?? [])
+            .filter { $0.type == "Creator" && seen.insert($0.person.name).inserted }
+            .prefix(2).map(\.person.name).joined(separator: ", ")
+    }
+
     // MARK: Helpers
 
     /// Some editions are listed all in lower case: "courage to be disliked".
@@ -257,7 +321,7 @@ public struct MediaLookup: Sendable {
 
     private static func url(_ base: String, _ query: [String: String]) -> URL {
         var parts = URLComponents(string: base)!
-        parts.queryItems = query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
+        parts.queryItems = query.isEmpty ? nil : query.sorted { $0.key < $1.key }.map { URLQueryItem(name: $0.key, value: $0.value) }
         // URLComponents leaves + alone, and servers read it as a space.
         parts.percentEncodedQuery = parts.percentEncodedQuery?.replacingOccurrences(of: "+", with: "%2B")
         return parts.url!

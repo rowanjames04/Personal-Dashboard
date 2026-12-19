@@ -2,16 +2,16 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-/// Something to play or read one day.
+/// Something to play, read or watch one day.
 public struct BacklogItem: Codable, Identifiable, Equatable, Sendable {
     /// The raw values are saved to disk, so don't change them.
     public enum Kind: String, Codable, Sendable {
-        case game, book
+        case game, book, show
     }
 
     public let id: UUID
     public var title: String
-    /// The publisher of a game, the author of a book.
+    /// The publisher of a game, the author of a book, the creator of a show.
     public var creator: String
     /// The cover's file name in the store's covers folder.
     public var cover: String?
@@ -51,14 +51,14 @@ public enum FinishedSort: String, CaseIterable, Identifiable, Sendable {
     public var id: String { rawValue }
 
     /// Titles sort without a leading "The", "A" or "An". Books sort by their first author's
-    /// surname, games by publisher. Ties go to the title.
+    /// surname, as do shows by their creator's; games by publisher. Ties go to the title.
     public func sorted(_ items: [BacklogItem]) -> [BacklogItem] {
         func name(_ text: String) -> String {
             text.lowercased().replacing(/^(the|a|an)\s+/, with: "")
         }
         func creator(_ item: BacklogItem) -> String {
             let first = item.creator.split(separator: ",").first.map(String.init) ?? ""
-            return item.kind == .book ? (first.split(separator: " ").last.map(String.init) ?? "") + " " + first : first
+            return item.kind != .game ? (first.split(separator: " ").last.map(String.init) ?? "") + " " + first : first
         }
         let byTitle = { (a: BacklogItem, b: BacklogItem) in name(a.title).localizedStandardCompare(name(b.title)) == .orderedAscending }
         let when = { (item: BacklogItem) in item.finished ?? item.added }

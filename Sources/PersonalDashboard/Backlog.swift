@@ -2,6 +2,47 @@ import DashboardCore
 import Foundation
 import Observation
 
+extension BacklogItem.Kind {
+    /// In the order they're shown.
+    static let shelves: [Self] = [.book, .game, .show]
+    var title: String { plural.capitalized }
+    var plural: String {
+        switch self {
+        case .book: "books"
+        case .game: "games"
+        case .show: "shows"
+        }
+    }
+    var verb: String {
+        switch self {
+        case .book: "read"
+        case .game: "play"
+        case .show: "watch"
+        }
+    }
+    var creator: String {
+        switch self {
+        case .book: "Author"
+        case .game: "Publisher"
+        case .show: "Creator"
+        }
+    }
+    var symbol: String {
+        switch self {
+        case .book: "book.closed"
+        case .game: "gamecontroller"
+        case .show: "tv"
+        }
+    }
+    var sources: String {
+        switch self {
+        case .book: "Open Library"
+        case .game: "Wikipedia and Steam"
+        case .show: "TVmaze"
+        }
+    }
+}
+
 @MainActor @Observable
 final class Backlog {
     /// Newest first.
