@@ -291,7 +291,16 @@ private struct EntryForm: View {
                     }
             }
             .buttonStyle(.plain)
-            .help("Choose a picture from your Mac")
+            .coverDrop { result in
+                switch result {
+                case .success(let picture):
+                    cover = picture
+                    coverIsOwn = true
+                    message = nil
+                case .failure(let error): message = error.localizedDescription
+                }
+            }
+            .help("Choose a picture, or drop one here from Finder, the Dock or a browser")
             .accessibilityLabel(cover == nil && item.cover == nil ? "Add a cover" : "Change the cover")
             if cover != nil || item.cover != nil {
                 Button("Remove") {
@@ -473,6 +482,8 @@ private struct EntryRow: View {
             .accessibilityLabel(done ? "Move \(item.title) back to Up next" : "Mark \(item.title) as finished")
             .popover(isPresented: $askingDate, arrowEdge: .bottom) { FinishDate(item: item) { askingDate = false } }
             CoverImage(url: model.backlog.coverURL(item), data: nil, kind: item.kind, width: 48)
+                .coverDrop { if case .success(let picture) = $0 { model.backlog.update(item, cover: picture) } }
+                .help("Drop a picture here to change the cover")
             VStack(alignment: .leading, spacing: 3) {
                 Text(item.title).sans(15, .medium).foregroundStyle(Theme.ink)
                 if !item.creator.isEmpty { Text(item.creator).sans(13).foregroundStyle(Theme.muted) }
