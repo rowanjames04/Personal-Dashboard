@@ -3,12 +3,38 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var model
+    @State private var showingHistory = false
 
     var body: some View {
+        if showingHistory {
+            VersionHistoryView { showingHistory = false }
+        } else {
+            settings
+        }
+    }
+
+    private var settings: some View {
         @Bindable var model = model
-        ScrollView {
+        return ScrollView {
             VStack(alignment: .leading, spacing: 32) {
                 Text("Settings").serif(36).foregroundStyle(Theme.ink)
+                Button { showingHistory = true } label: {
+                    HStack(spacing: 14) {
+                        Image(systemName: "clock.arrow.circlepath").font(.system(size: 18)).foregroundStyle(Theme.greenText)
+                        VStack(alignment: .leading, spacing: 3) {
+                            Text("Version history").sans(15, .medium).foregroundStyle(Theme.ink)
+                            Text(model.currentVersion.map { "You’re on \($0). See what changed in each version." } ?? "See what changed in each version.")
+                                .sans(13).foregroundStyle(Theme.muted)
+                        }
+                        Spacer()
+                        Image(systemName: "chevron.right").font(.system(size: 13, weight: .semibold)).foregroundStyle(Theme.muted)
+                    }
+                    .padding(.horizontal, 18)
+                    .frame(height: 68)
+                    .background(Theme.panel, in: .rect(cornerRadius: 16))
+                    .contentShape(.rect)
+                }
+                .buttonStyle(.plain)
                 section("Stocks") {
                     row("Refresh prices every") {
                         PillPicker(options: [10, 15, 30, 60], selection: $model.refreshSeconds) { "\($0)s" }
